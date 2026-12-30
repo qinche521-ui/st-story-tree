@@ -1,5 +1,5 @@
 /**
- * SillyTavern 剧情分支树扩展插件 (Branch Tree Visualizer - Wish Tree Edition)
+ * SillyTavern 剧情分支树扩展插件 (st-story-tree)
  * 纯本地存储、零外部 API、零额外 token 消耗、保留原有 branch_tree 数据结构
  * 兼容：PC / Android Chrome / iPad Safari
  */
@@ -7,11 +7,23 @@
     'use strict';
 
     const EXT_NAME = 'st_branch_tree';
+    const REPO_DIR_NAME = 'st-story-tree';
+    const BG_IMAGE_NAME = 'mmexport1798649939592.jpg';
+
     const FAB_ID = 'bt-fab-btn';
     const OVERLAY_ID = 'bt-drawer-overlay';
     const DRAWER_ID = 'bt-drawer';
     const MODAL_ID = 'bt-modal-overlay';
     const MSG_BTN_CLASS = 'bt-msg-branch-btn';
+
+    const SCRIPT_SRC = (function () {
+        if (document.currentScript && document.currentScript.src) {
+            return document.currentScript.src;
+        }
+        const scripts = Array.from(document.querySelectorAll('script[src]'));
+        const hit = scripts.find(s => s.src.includes(`/${REPO_DIR_NAME}/index.js`));
+        return hit ? hit.src : '';
+    })();
 
     const DEFAULT_SETTINGS = {
         fabPos: { right: 16, bottom: 110 },
@@ -22,14 +34,28 @@
     let isDragging = false;
     let dragMoved = false;
     let domObserver = null;
+    let longPressTimer = null;
 
     // ===========================
-    // 1. SillyTavern 接口适配层
+    // 1. SillyTavern 接口适配层与本地资源路径
     // ===========================
     function getCtx() {
         return typeof SillyTavern !== 'undefined' && SillyTavern.getContext
             ? SillyTavern.getContext()
             : null;
+    }
+
+    function getExtensionBaseUrl() {
+        if (SCRIPT_SRC) {
+            try {
+                return new URL('.', SCRIPT_SRC).href;
+            } catch (_) { /* ignore */ }
+        }
+        return `/scripts/extensions/third-party/${REPO_DIR_NAME}/`;
+    }
+
+    function getWillowImageUrl() {
+        return `${getExtensionBaseUrl()}${BG_IMAGE_NAME}`;
     }
 
     function getHeaders(ctx) {
@@ -95,15 +121,6 @@
 
     function uid() {
         return 'bt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
-    }
-
-    function formatTime(ts) {
-        const d = new Date(ts);
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        const h = String(d.getHours()).padStart(2, '0');
-        const min = String(d.getMinutes()).padStart(2, '0');
-        return `${m}-${day} ${h}:${min}`;
     }
 
     function escapeHtml(str) {
@@ -187,20 +204,10 @@
         const ordered = [];
         const visited = new Set();
 
-        function getDepth(node, guard = new Set()) {
-            if (!node || !node.parentId || !nodeMap[node.parentId] || guard.has(node.id)) return 0;
-            guard.add(node.id);
-            return 1 + getDepth(nodeMap[node.parentId], guard);
-        }
-
         function walk(node) {
             if (!node || visited.has(node.id)) return;
             visited.add(node.id);
-            ordered.push({
-                node,
-                depth: getDepth(node),
-                orderIndex: ordered.length,
-            });
+            ordered.push(node);
             const children = getChildren(tree, node.id);
             for (const c of children) {
                 walk(c);
@@ -288,7 +295,7 @@
             }
 
             closeDrawer();
-            toast(`已系上「${node.label}」`, 'success');
+            toast(`已切至「${node.label}」`, 'success');
 
             if (scrollToFork && node.forkMesId !== null && node.forkMesId !== undefined) {
                 setTimeout(() => scrollToMessage(node.forkMesId), 350);
@@ -310,7 +317,7 @@
     }
 
     // ===========================
-    // 4. 统一深色磨砂朱红弹窗
+    // 4. 深暗微光弹窗（统一风格）
     // ===========================
     function openModal({ title, desc = '', inputValue = null, placeholder = '', confirmText = '确定', danger = false }) {
         return new Promise((resolve) => {
@@ -320,7 +327,7 @@
             overlay.id = MODAL_ID;
             overlay.innerHTML = `
                 <div class="bt-modal-card" role="dialog" aria-modal="true">
-                    <div class="bt-modal-accent-bar"></div>
+                    <div class="bt-modal-glow-line"></div>
                     <div class="bt-modal-title">${escapeHtml(title)}</div>
                     ${desc ? `<div class="bt-modal-desc">${escapeHtml(desc)}</div>` : ''}
                     ${inputValue !== null ? `
@@ -330,7 +337,7 @@
                     ` : ''}
                     <div class="bt-modal-actions">
                         <button type="button" class="bt-btn bt-btn-ghost" data-act="cancel">取消</button>
-                        <button type="button" class="bt-btn ${danger ? 'bt-btn-danger' : 'bt-btn-vermilion'}" data-act="ok">${escapeHtml(confirmText)}</button>
+                        <button type="button" class="bt-btn ${danger ? 'bt-btn-danger' : 'bt-btn-luminous'}" data-act="ok">${escapeHtml(confirmText)}</button>
                     </div>
                 </div>
             `;
@@ -390,11 +397,11 @@
             : ctx.chat.length - 1;
 
         const label = await openModal({
-            title: '系上新红绳 · 新建分支',
-            desc: `将在第 #${targetMesId} 楼生成独立存档，并按创建顺序挂到许愿树枝干上`,
+            title: '新建剧情分支',
+            desc: `第 #${targetMesId} 楼 · 生成独立存档并垂挂于柳枝`,
             inputValue: '',
-            placeholder: '例如：分手线 / 和好线 / 坦白局',
-            confirmText: '系上签牌',
+            placeholder: '输入分支名称，如：分手线 / 和好线',
+            confirmText: '生成分支',
         });
 
         if (label === null) return;
@@ -420,11 +427,11 @@
             saveSettings();
 
             renderDrawerContent();
-            toast(`已挂上签牌「${finalLabel}」`, 'success');
+            toast(`已垂挂「${finalLabel}」`, 'success');
 
             const jump = await openModal({
-                title: '签牌已挂妥',
-                desc: `是否立即切换到新支线「${finalLabel}」？`,
+                title: '分支已生成',
+                desc: `是否立即切换到「${finalLabel}」？`,
                 confirmText: '立即前往',
             });
             if (jump) {
@@ -437,195 +444,125 @@
     }
 
     // ===========================
-    // 6. 纯 SVG 古树剪影 + 垂落红绳签牌渲染
+    // 6. 柳枝底图 + 微光绸签渲染
     // ===========================
-    function buildWishTreeSvg(count) {
-        // 随签牌数量适度延展横向冠幅与高度
-        const extraSpread = Math.min(90, Math.max(0, (count - 3) * 10));
-        const width = 360 + extraSpread;
-        const height = 228;
-        const cx = Math.round(width * 0.5);
-
-        // 锚点：按创建顺序分布在树干与左右枝干上，供红绳垂直垂落
-        const anchors = [];
-        const branchCount = Math.max(count, 1);
-
-        // 左枝、中冠、右枝三组骨架锚点轮流分配，保持自然错落
-        const slots = [
-            { x: cx - 102 - extraSpread * 0.25, y: 108 },
-            { x: cx + 104 + extraSpread * 0.25, y: 104 },
-            { x: cx - 54 - extraSpread * 0.12, y: 74 },
-            { x: cx + 56 + extraSpread * 0.12, y: 72 },
-            { x: cx - 128 - extraSpread * 0.32, y: 130 },
-            { x: cx + 128 + extraSpread * 0.32, y: 126 },
-            { x: cx, y: 56 },
-            { x: cx - 26, y: 94 },
-            { x: cx + 28, y: 92 },
-        ];
-
-        for (let i = 0; i < branchCount; i++) {
-            if (i < slots.length) {
-                anchors.push(slots[i]);
-            } else {
-                const side = i % 2 === 0 ? -1 : 1;
-                const tier = Math.floor((i - slots.length) / 2);
-                anchors.push({
-                    x: cx + side * (46 + ((tier * 29) % 108)),
-                    y: 66 + ((tier * 17) % 68),
-                });
-            }
-        }
-
-        const svg = `
-            <svg class="bt-wish-tree-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
-                <defs>
-                    <linearGradient id="btTrunkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="rgba(235, 224, 214, 0.22)" />
-                        <stop offset="100%" stop-color="rgba(165, 146, 134, 0.12)" />
-                    </linearGradient>
-                    <radialGradient id="btCanopyGlow" cx="50%" cy="42%" r="55%">
-                        <stop offset="0%" stop-color="rgba(224, 82, 68, 0.14)" />
-                        <stop offset="100%" stop-color="rgba(224, 82, 68, 0)" />
-                    </radialGradient>
-                </defs>
-
-                <!-- 树冠微光 -->
-                <ellipse cx="${cx}" cy="96" rx="${132 + extraSpread * 0.35}" ry="68" fill="url(#btCanopyGlow)" />
-
-                <!-- 古树剪影骨架 -->
-                <path d="
-                    M ${cx - 26} ${height - 6}
-                    Q ${cx - 14} ${height - 46}, ${cx - 10} ${height - 96}
-                    Q ${cx - 12} ${height - 134}, ${cx - 4} ${height - 168}
-                    L ${cx + 12} ${height - 168}
-                    Q ${cx + 7} ${height - 126}, ${cx + 13} ${height - 86}
-                    Q ${cx + 18} ${height - 44}, ${cx + 34} ${height - 6}
-                    Z
-                " fill="url(#btTrunkGrad)" />
-
-                <!-- 主枝干 -->
-                <path d="
-                    M ${cx - 6} 126
-                    Q ${cx - 58} 112, ${cx - 126 - extraSpread * 0.25} 126
-                    M ${cx + 5} 120
-                    Q ${cx + 62} 102, ${cx + 128 + extraSpread * 0.25} 120
-                    M ${cx - 3} 104
-                    Q ${cx - 38} 76, ${cx - 66} 72
-                    M ${cx + 2} 98
-                    Q ${cx + 36} 72, ${cx + 66} 70
-                    M ${cx} 96
-                    Q ${cx} 62, ${cx + 4} 48
-                " fill="none" stroke="rgba(232, 220, 210, 0.24)" stroke-width="5.5" stroke-linecap="round" />
-
-                <!-- 细梢点缀 -->
-                <path d="
-                    M ${cx - 92} 115 L ${cx - 108} 97
-                    M ${cx + 94} 110 L ${cx + 112} 92
-                    M ${cx - 48} 74 L ${cx - 56} 58
-                    M ${cx + 48} 72 L ${cx + 58} 56
-                " fill="none" stroke="rgba(232, 220, 210, 0.16)" stroke-width="2.4" stroke-linecap="round" />
-
-                <!-- 枝头朱红许愿结 -->
-                <circle cx="${cx - 108}" cy="97" r="2.6" fill="rgba(229, 83, 69, 0.65)" />
-                <circle cx="${cx + 112}" cy="92" r="2.6" fill="rgba(229, 83, 69, 0.65)" />
-                <circle cx="${cx + 4}" cy="48" r="3" fill="rgba(229, 83, 69, 0.72)" />
-            </svg>
-        `;
-
-        return { svg, anchors, width };
-    }
-
     function renderDrawerContent() {
         const body = document.getElementById('bt-drawer-body');
         if (!body) return;
 
         const state = ensureCurrentTree();
         if (!state) {
-            body.innerHTML = `<div class="bt-empty">请先打开一个角色或群组聊天后再查看许愿树</div>`;
+            body.innerHTML = `<div class="bt-empty">请先打开一个角色或群组聊天</div>`;
             return;
         }
 
         const { tree, currentNode } = state;
         const ordered = getOrderedNodesByCreation(tree);
-        const { svg, anchors, width } = buildWishTreeSvg(ordered.length);
+        const imgUrl = escapeHtml(getWillowImageUrl());
 
-        const tagsHtml = ordered.map((item, idx) => {
-            const n = item.node;
-            const isCurrent = n.id === currentNode.id;
-            const children = getChildren(tree, n.id);
+        // 错落垂挂参数（按创建顺序排布，贴合柳枝飘落感）
+        const dropOffsets = [10, 34, 18, 42, 14, 38, 24, 46];
+        const cordHeights = [26, 42, 32, 48, 28, 44, 36, 50];
+
+        const ribbonsHtml = ordered.map((node, idx) => {
+            const isCurrent = node.id === currentNode.id;
+            const children = getChildren(tree, node.id);
             const isLeaf = children.length === 0;
-            const anchor = anchors[idx] || { x: width * 0.5, y: 100 };
-            const cordLen = 28 + (idx % 3) * 10;
-            const swingDelay = ((idx * 0.45) % 2.4).toFixed(2);
-            const forkText = n.forkMesId !== null && n.forkMesId !== undefined
-                ? `#${n.forkMesId}楼`
-                : '根线';
+            const dropY = dropOffsets[idx % dropOffsets.length];
+            const cordH = cordHeights[idx % cordHeights.length];
+            const swayDelay = ((idx * 0.55) % 3.2).toFixed(2);
+            const tilt = ((idx % 3) - 1) * 1.4;
+
+            const butterflyBadge = isCurrent ? `
+                <span class="bt-butterfly-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 20" width="16" height="14" fill="none">
+                        <path d="M12 10C9.5 4.2 3.2 3.5 2.6 8.2C2.2 11.4 6.2 12.8 12 11.2Z" fill="rgba(165, 243, 252, 0.85)" />
+                        <path d="M12 10C14.5 4.2 20.8 3.5 21.4 8.2C21.8 11.4 17.8 12.8 12 11.2Z" fill="rgba(165, 243, 252, 0.85)" />
+                        <path d="M12 11.2C9.2 12.6 6.4 16.4 8.8 17.8C10.5 18.7 11.6 15.6 12 12.2Z" fill="rgba(255, 196, 212, 0.78)" />
+                        <path d="M12 11.2C14.8 12.6 17.6 16.4 15.2 17.8C13.5 18.7 12.4 15.6 12 12.2Z" fill="rgba(255, 196, 212, 0.78)" />
+                        <line x1="12" y1="6.5" x2="12" y2="17.5" stroke="#fff" stroke-width="1.2" stroke-linecap="round" />
+                    </svg>
+                </span>
+            ` : '';
 
             return `
-                <div class="bt-wish-item ${isCurrent ? 'is-current' : ''}"
-                     data-id="${escapeHtml(n.id)}"
-                     style="--bt-anchor-x:${anchor.x}px; --bt-anchor-y:${anchor.y}px; --bt-delay:-${swingDelay}s;">
-                    <svg class="bt-cord-svg" viewBox="0 0 24 ${cordLen + 8}" width="24" height="${cordLen + 8}" aria-hidden="true">
-                        <circle cx="12" cy="3" r="2.2" fill="${isCurrent ? '#ff6b5b' : 'rgba(218, 86, 72, 0.72)'}" />
-                        <path d="M 12 4 Q ${idx % 2 === 0 ? 10 : 14} ${cordLen * 0.55}, 12 ${cordLen + 5}"
-                              fill="none"
-                              stroke="${isCurrent ? '#ff7c6e' : 'rgba(216, 84, 70, 0.75)'}"
-                              stroke-width="${isCurrent ? '2' : '1.4'}" />
-                    </svg>
-                    <div class="bt-wish-tag" style="margin-top:${cordLen}px;">
-                        <button type="button" class="bt-wish-hit" data-act="switch" title="切换到「${escapeHtml(n.label)}」">
-                            <span class="bt-wish-seq">${idx + 1}</span>
-                            <span class="bt-wish-label">${escapeHtml(n.label)}</span>
-                            <span class="bt-wish-meta">${forkText} · ${formatTime(n.createdAt)}</span>
-                        </button>
-                        <div class="bt-wish-ops">
-                            <button type="button" class="bt-mini-op" data-act="rename" title="重命名">改</button>
+                <div class="bt-ribbon-slot ${isCurrent ? 'is-current' : ''}"
+                     data-id="${escapeHtml(node.id)}"
+                     style="--bt-drop:${dropY}px; --bt-delay:-${swayDelay}s; --bt-tilt:${tilt}deg;">
+                    <div class="bt-silk-thread" style="height:${cordH}px;"></div>
+                    <div class="bt-silk-ribbon" role="button" tabindex="0" aria-label="切换到分支 ${escapeHtml(node.label)}">
+                        ${butterflyBadge}
+                        <span class="bt-ribbon-label">${escapeHtml(node.label)}</span>
+                        <span class="bt-ribbon-ops">
+                            <button type="button" class="bt-micro-btn" data-act="rename" title="重命名" aria-label="重命名">✎</button>
                             ${isLeaf && !isCurrent
-                                ? `<button type="button" class="bt-mini-op danger" data-act="delete" title="移除末梢节点">删</button>`
+                                ? `<button type="button" class="bt-micro-btn danger" data-act="delete" title="移除末梢" aria-label="移除末梢">×</button>`
                                 : ''}
-                        </div>
+                        </span>
                     </div>
                 </div>
             `;
         }).join('');
 
         body.innerHTML = `
-            <div class="bt-wish-stage">
-                <div class="bt-tree-banner" style="width:${width}px;">
-                    ${svg}
-                </div>
-                <div class="bt-wish-rack">
-                    ${tagsHtml}
+            <div class="bt-willow-stage">
+                <div class="bt-willow-bg" style="background-image:url('${imgUrl}');"></div>
+                <div class="bt-willow-vignette"></div>
+                <div class="bt-ribbon-field">
+                    ${ribbonsHtml}
                 </div>
             </div>
         `;
 
-        // 绑定切线、重命名与末梢防误删
-        body.querySelectorAll('.bt-wish-item').forEach(itemEl => {
-            const nodeId = itemEl.dataset.id;
+        // 绑定切线、长按显隐操作钮、重命名与末梢防误删
+        body.querySelectorAll('.bt-ribbon-slot').forEach(slot => {
+            const nodeId = slot.dataset.id;
             const node = tree.nodes[nodeId];
             if (!node) return;
+            const ribbon = slot.querySelector('.bt-silk-ribbon');
 
-            itemEl.querySelector('[data-act="switch"]')?.addEventListener('click', () => {
+            const startLongPress = () => {
+                clearTimeout(longPressTimer);
+                longPressTimer = setTimeout(() => {
+                    body.querySelectorAll('.bt-ribbon-slot.is-revealed').forEach(el => {
+                        if (el !== slot) el.classList.remove('is-revealed');
+                    });
+                    slot.classList.toggle('is-revealed');
+                }, 460);
+            };
+            const cancelLongPress = () => clearTimeout(longPressTimer);
+
+            ribbon?.addEventListener('pointerdown', startLongPress);
+            ribbon?.addEventListener('pointerup', cancelLongPress);
+            ribbon?.addEventListener('pointercancel', cancelLongPress);
+            ribbon?.addEventListener('pointerleave', cancelLongPress);
+
+            ribbon?.addEventListener('click', (e) => {
+                if (e.target.closest('.bt-micro-btn')) return;
                 switchToNode(node, true);
             });
+            ribbon?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    switchToNode(node, true);
+                }
+            });
 
-            itemEl.querySelector('[data-act="rename"]')?.addEventListener('click', async (e) => {
+            slot.querySelector('[data-act="rename"]')?.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 const children = getChildren(tree, node.id);
-                const isMother = children.length > 0;
-                if (isMother) {
+                if (children.length > 0) {
                     const proceed = await openModal({
                         title: '母线重命名提示',
-                        desc: `「${node.label}」已有 ${children.length} 条子支线从它分叉。重命名仅修改树标签，不影响子存档，确定继续吗？`,
+                        desc: `「${node.label}」已有 ${children.length} 条子支线从它分叉。重命名仅修改树记录，不影响子存档。`,
                         confirmText: '继续重命名',
                     });
                     if (!proceed) return;
                 }
                 const newLabel = await openModal({
-                    title: '重命名签牌',
+                    title: '重命名分支',
                     inputValue: node.label,
-                    placeholder: '输入新的支线名称',
+                    placeholder: '输入新的分支名称',
                     confirmText: '保存',
                 });
                 if (newLabel) {
@@ -635,20 +572,20 @@
                 }
             });
 
-            itemEl.querySelector('[data-act="delete"]')?.addEventListener('click', async (e) => {
+            slot.querySelector('[data-act="delete"]')?.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 const children = getChildren(tree, node.id);
                 if (children.length > 0) {
                     await openModal({
                         title: '母线防误删保护',
-                        desc: `「${node.label}」仍被 ${children.length} 条子支线作为分叉母线，请先处理子支线后再移除。`,
+                        desc: `「${node.label}」仍被 ${children.length} 条子支线作为分叉母线，无法直接移除。`,
                         confirmText: '知道了',
                     });
                     return;
                 }
                 const ok = await openModal({
-                    title: '摘下末梢签牌',
-                    desc: `确定从许愿树移除「${node.label}」吗？\n（仅移除树记录，不会删除酒馆原始聊天存档文件，如需清理请手动删除）`,
+                    title: '移除末梢节点',
+                    desc: `确定从分支树移除「${node.label}」吗？\n（仅移除树记录，不会删除酒馆原始存档文件）`,
                     confirmText: '确认移除',
                     danger: true,
                 });
@@ -656,34 +593,31 @@
                     delete tree.nodes[nodeId];
                     saveSettings();
                     renderDrawerContent();
-                    toast('已摘下该末梢签牌', 'info');
+                    toast('已移除末梢节点', 'info');
                 }
             });
         });
     }
 
     // ===========================
-    // 7. 悬浮许愿树圆钮、磨砂管理窗与触控拖拽
+    // 7. 悬浮圆钮、管理窗与触控拖拽
     // ===========================
     function createUI() {
         if (!document.getElementById(FAB_ID)) {
             const fab = document.createElement('button');
             fab.id = FAB_ID;
             fab.type = 'button';
-            fab.title = '打开剧情许愿树';
-            fab.setAttribute('aria-label', '打开剧情许愿树');
+            fab.title = '打开剧情分支树';
+            fab.setAttribute('aria-label', '打开剧情分支树');
             fab.innerHTML = `
-                <svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M16 27V13" stroke="currentColor" stroke-width="2.1" />
-                    <path d="M12 27.5c2.2-1.2 5.8-1.2 8 0" stroke="currentColor" stroke-width="1.8" />
-                    <path d="M16 18.5c-3.8-1.4-6.8-.5-9.5 1.8" stroke="currentColor" stroke-width="1.8" />
-                    <path d="M16 17.5c3.8-1.6 6.8-.7 9.5 1.6" stroke="currentColor" stroke-width="1.8" />
-                    <path d="M16 13.5c-2.5-2.6-5.2-3.4-7.8-2.4" stroke="currentColor" stroke-width="1.6" />
-                    <path d="M16 13.5c2.5-2.6 5.2-3.4 7.8-2.4" stroke="currentColor" stroke-width="1.6" />
-                    <path d="M10.5 19.3v4.2" stroke="#ff6b5b" stroke-width="1.4" />
-                    <rect x="8.6" y="23.2" width="3.8" height="2.4" rx="0.7" fill="#e55345" />
-                    <path d="M21.8 18.4v3.8" stroke="#ff6b5b" stroke-width="1.4" />
-                    <rect x="19.9" y="21.9" width="3.8" height="2.4" rx="0.7" fill="#e55345" />
+                <svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 24V11" stroke="rgba(224, 247, 255, 0.88)" stroke-width="1.6" />
+                    <path d="M14 14C10.5 11.2 6.8 11.5 4.8 14.5" stroke="rgba(148, 232, 255, 0.72)" stroke-width="1.3" />
+                    <path d="M14 13C17.6 10.2 21.2 10.6 23.2 13.6" stroke="rgba(148, 232, 255, 0.72)" stroke-width="1.3" />
+                    <path d="M14 10.5C11.8 7.5 9.2 6.8 7.4 7.6" stroke="rgba(210, 246, 255, 0.65)" stroke-width="1.2" />
+                    <path d="M14 10.5C16.2 7.5 18.8 6.8 20.6 7.6" stroke="rgba(210, 246, 255, 0.65)" stroke-width="1.2" />
+                    <circle cx="14" cy="7.2" r="2" fill="rgba(255, 198, 218, 0.92)" />
+                    <circle cx="19.8" cy="14.5" r="1.3" fill="rgba(148, 232, 255, 0.9)" />
                 </svg>
             `;
             const settings = getSettings();
@@ -697,20 +631,20 @@
             const overlay = document.createElement('div');
             overlay.id = OVERLAY_ID;
             overlay.innerHTML = `
-                <aside id="${DRAWER_ID}" role="dialog" aria-label="剧情许愿树">
+                <aside id="${DRAWER_ID}" role="dialog" aria-label="剧情分支树">
                     <div class="bt-drawer-header">
                         <div class="bt-drawer-title-wrap">
-                            <span class="bt-title-knot"></span>
-                            <span class="bt-drawer-title">剧情许愿树</span>
+                            <span class="bt-title-spark"></span>
+                            <span class="bt-drawer-title">剧情分支</span>
                         </div>
                         <div class="bt-drawer-header-actions">
-                            <button type="button" class="bt-btn bt-btn-vermilion bt-btn-sm" id="bt-btn-new-here">＋ 系新绳</button>
+                            <button type="button" class="bt-btn bt-btn-luminous bt-btn-sm" id="bt-btn-new-here">＋ 新建分支</button>
                             <button type="button" class="bt-close-btn" id="bt-btn-close" aria-label="关闭">×</button>
                         </div>
                     </div>
                     <div id="bt-drawer-body" class="bt-drawer-body"></div>
                     <div class="bt-drawer-footer">
-                        轻触红绳签牌即可切档并定位分叉楼层 · 纯本地存储
+                        轻触绸签切线 · 长按或悬停显示微调图标
                     </div>
                 </aside>
             `;
@@ -796,7 +730,7 @@
 
             const btn = document.createElement('div');
             btn.className = `mes_button ${MSG_BTN_CLASS} fa-solid fa-code-branch`;
-            btn.title = '从此楼系上新剧情分支';
+            btn.title = '从此楼新建剧情分支';
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const mesId = Number(mes.getAttribute('mesid'));
@@ -878,7 +812,7 @@
             domObserver.observe(chatEl, { childList: true, subtree: false });
         }
 
-        console.log(`[${EXT_NAME}] 剧情许愿树插件已加载`);
+        console.log(`[${EXT_NAME}] 剧情分支树插件已加载`);
     }
 
     if (document.readyState === 'loading') {

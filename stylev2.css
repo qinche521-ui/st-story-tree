@@ -9,23 +9,26 @@
     --bt-muted: rgba(224, 238, 246, 0.68);
     --bt-white-glow: rgba(235, 248, 255, 0.48);
     --bt-danger: #f59494;
-    --bt-willow-img: url("mmexport1798649939592.jpg?v=1.0.1");
 }
 
-/* 右下角深暗微光悬浮圆钮（不受日间主题反色影响） */
+/* 右下角深暗微光悬浮圆钮：强制最高层级与可见性，适配安卓窄屏 APK */
 #bt-fab-btn {
-    position: fixed;
-    z-index: 2999;
+    position: fixed !important;
+    right: 14px !important;
+    bottom: 110px !important;
+    z-index: 2147483647 !important;
     width: 48px;
     height: 48px;
     border-radius: 50%;
     border: 1px solid var(--bt-silver-line);
-    background: radial-gradient(circle at 30% 25%, rgba(44, 62, 78, 0.72), rgba(10, 12, 20, 0.92));
+    background: radial-gradient(circle at 30% 25%, rgba(44, 62, 78, 0.78), rgba(10, 12, 20, 0.94));
     color: var(--bt-text);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(206, 236, 255, 0.16);
-    display: flex;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), 0 0 14px rgba(206, 236, 255, 0.18);
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
     align-items: center;
     justify-content: center;
     cursor: grab;
@@ -36,7 +39,7 @@
 }
 #bt-fab-btn:hover {
     border-color: var(--bt-silver-bright);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px var(--bt-white-glow);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56), 0 0 18px var(--bt-white-glow);
 }
 #bt-fab-btn:active,
 #bt-fab-btn.is-dragging {
@@ -44,11 +47,11 @@
     transform: scale(1.06);
 }
 
-/* 最外层全屏遮罩：深暗半透明磨砂底 + 强模糊，彻底隔离底层聊天正文与日间主题 */
+/* 最外层全屏遮罩 */
 #bt-drawer-overlay {
     position: fixed;
     inset: 0;
-    z-index: 3000;
+    z-index: 2147483640;
     background: var(--bt-overlay-bg);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -66,7 +69,7 @@
     pointer-events: auto;
 }
 
-/* 无粗框通透容器：保留居中树域与自然边缘羽化，不遮挡顶栏按钮 */
+/* 无粗框通透容器 */
 #bt-drawer {
     position: relative;
     width: min(94vw, 440px);
@@ -88,7 +91,7 @@
     transform: translateY(0);
 }
 
-/* 顶栏：独立深色半透明磨砂底板 + 极细亮边 + 高对比浅色文字 */
+/* 顶栏 */
 .bt-drawer-header {
     position: relative;
     z-index: 4;
@@ -191,7 +194,7 @@
     color: var(--bt-muted);
 }
 
-/* 发光树居中通透浮现，边缘自然融入深暗磨砂遮罩 */
+/* 发光树居中通透浮现 */
 .bt-willow-stage {
     position: relative;
     min-height: 100%;
@@ -261,7 +264,6 @@
     animation-delay: var(--bt-delay, 0s);
 }
 
-/* 1px 半透明微光向上吊线 */
 .bt-hang-line {
     width: 1px;
     height: var(--bt-line-h, 32px);
@@ -273,7 +275,6 @@
     box-shadow: 0 0 8px var(--bt-white-glow);
 }
 
-/* 书签/许愿牌造型：拱形切口 + 穿孔 + 竖排文字 */
 .bt-tag-shell {
     position: relative;
     width: 42px;
@@ -298,7 +299,6 @@
     background: rgba(24, 34, 48, 0.84);
 }
 
-/* 顶部穿线圆孔 */
 .bt-tag-hole {
     position: absolute;
     top: 7px;
@@ -311,7 +311,6 @@
     border: 1px solid rgba(236, 248, 255, 0.72);
 }
 
-/* 当前所在分支：整条签牌边缘泛柔和白光 */
 .bt-hang-item.is-current .bt-tag-shell {
     border-color: var(--bt-silver-bright);
     background: rgba(34, 48, 68, 0.86);
@@ -326,7 +325,6 @@
     filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.76));
 }
 
-/* 竖排分支名称 */
 .bt-tag-title {
     writing-mode: vertical-rl;
     text-orientation: mixed;
@@ -341,7 +339,6 @@
     -webkit-user-select: none;
 }
 
-/* 改名 / 移除浮层：平时隐藏，悬停或点击/长按后轻巧浮现 */
 .bt-tag-drawer {
     position: absolute;
     left: 50%;
@@ -382,7 +379,7 @@
     color: var(--bt-danger);
 }
 
-/* 弹窗与通用按钮：清晰深色半透明磨砂底板 + 极细亮边 + 高对比浅色文字 */
+/* 弹窗与通用按钮 */
 .bt-btn {
     border: 1px solid rgba(224, 240, 250, 0.28);
     border-radius: 10px;
@@ -419,7 +416,7 @@
 #bt-modal-overlay {
     position: fixed;
     inset: 0;
-    z-index: 3200;
+    z-index: 2147483647;
     background: rgba(8, 10, 18, 0.82);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -511,7 +508,7 @@
     left: 50%;
     bottom: 28px;
     transform: translateX(-50%) translateY(16px);
-    z-index: 3300;
+    z-index: 2147483647;
     background: rgba(14, 18, 28, 0.94);
     color: #f4fbff;
     border: 1px solid rgba(224, 240, 250, 0.36);

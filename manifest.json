@@ -4,7 +4,7 @@
   "requires": [],
   "optional": [],
   "js": "indexv2.js",
-  "css": "stylev2.css",
+  "css": "css",
   "author": "Custom",
   "version": "1.0.1",
   "homePage": "https://github.com/qinche521-ui/st-story-tree"

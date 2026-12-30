@@ -3,8 +3,8 @@
   "loading_order": 50,
   "requires": [],
   "optional": [],
-  "js": "index.js",
-  "css": "style.css",
+  "js": "indexv2.js",
+  "css": "stylev2.css",
   "author": "Custom",
   "version": "1.0.1",
   "homePage": "https://github.com/qinche521-ui/st-story-tree"

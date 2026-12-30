@@ -769,19 +769,19 @@
             if (event_types.USER_MESSAGE_RENDERED) eventSource.on(event_types.USER_MESSAGE_RENDERED, refresh);
         }
 
-        // DOM 监听兜底（确保滚动加载或切换楼层时按钮始终存在）
+              // DOM 监听兜底（确保滚动加载或切换楼层时按钮始终存在）
         const chatEl = document.getElementById('chat');
         if (chatEl && !domObserver) {
             domObserver = new MutationObserver(() => injectBranchButtons());
-            domObserver.// 监听酒馆事件(if (ctx.eventSource && ctx.event_types) {, { const { eventSource, event_types } = ctx;: const refresh = () => {, setTimeout(() => {: if (document.getElementById(OVERLAY_ID)?.classList.contains('is-open')) { });
+            domObserver.observe(chatEl, { childList: true, subtree: false });
         }
 
-        }, 150);.if (event_types.CHAT_CHANGED) eventSource.on(event_types.CHAT_CHANGED, refresh);(`[if (event_types.CHARACTER_MESSAGE_RENDERED) eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, refresh);EXT_NAME}if (event_types.USER_MESSAGE_RENDERED) eventSource.on(event_types.USER_MESSAGE_RENDERED, refresh););
+        console.log(`[${EXT_NAME}] 剧情分支树插件已加载`);
     }
 
-// DOM 监听兜底（确保滚动加载或切换楼层时按钮始终存在） (const chatEl = document.getElementById('chat');.if (chatEl && !domObserver) { === 'loading') {
-domObserver = new MutationObserver(() => injectBranchButtons());.domObserver.observe(chatEl, { childList: true, subtree: false });('DOMContentLoaded', () => console.log(`[${EXT_NAME}] 剧情分支树插件已加载`);(if (document.readyState === 'loading') {, 500));
-} document.addEventListener('DOMContentLoaded', () => setTimeout(init, 500)); {
-} else {(setTimeout(init, 500);, 500);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(init, 500));
+    } else {
+        setTimeout(init, 500);
     }
 })();

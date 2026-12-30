@@ -1,7 +1,7 @@
 /**
  * SillyTavern 剧情分支树扩展插件 (st-story-tree)
  * 纯本地存储、零外部 API、零额外 token 消耗、保留原有 branch_tree 数据结构
- * 兼容：PC / Android Chrome / iPad Safari
+ * 兼容：PC / Android Chrome / Android WebView APK / iPad Safari
  */
 (function () {
     'use strict';
@@ -9,26 +9,37 @@
     const EXT_NAME = 'st_branch_tree';
     const REPO_DIR_NAME = 'st-story-tree';
     const ASSET_VERSION = '?v=1.0.1';
-    const BG_IMAGE_NAME = `mmexport1798649939592.jpg${ASSET_VERSION}`;
-    const STYLE_FILE_NAME = `style.css${ASSET_VERSION}`;
+    const BG_IMAGE_FILE = 'mmexport1798649939592.jpg';
+    const STYLE_FILE = 'style.css';
 
     const FAB_ID = 'bt-fab-btn';
     const OVERLAY_ID = 'bt-drawer-overlay';
     const DRAWER_ID = 'bt-drawer';
     const MODAL_ID = 'bt-modal-overlay';
     const MSG_BTN_CLASS = 'bt-msg-branch-btn';
+    const EXT_MENU_ITEM_ID = 'bt-extensions-menu-item';
 
-    const SCRIPT_SRC = (function () {
+    const MODULE_URL = (function () {
+        try {
+            if (typeof import.meta !== 'undefined' && import.meta.url) {
+                return import.meta.url;
+            }
+        } catch (_) { /* ignore */ }
+        return '';
+    })();
+
+    const SCRIPT_URL = (function () {
+        if (MODULE_URL) return MODULE_URL;
         if (document.currentScript && document.currentScript.src) {
             return document.currentScript.src;
         }
         const scripts = Array.from(document.querySelectorAll('script[src]'));
-        const hit = scripts.find(s => s.src.includes(`/${REPO_DIR_NAME}/index.js`));
+        const hit = scripts.find(s => s.src.includes(`/${REPO_DIR_NAME}/`));
         return hit ? hit.src : '';
     })();
 
     const DEFAULT_SETTINGS = {
-        fabPos: { right: 16, bottom: 110 },
+        fabPos: { right: 14, bottom: 110 },
         trees: {}, // { [scopeKey]: { nodes: { [id]: BranchNode } } }
     };
 
@@ -36,11 +47,13 @@
     let isDragging = false;
     let dragMoved = false;
     let domObserver = null;
+    let extMenuObserver = null;
     let longPressTimer = null;
     let longPressFired = false;
+    let fabEnsureTimer = null;
 
     // ===========================
-    // 1. SillyTavern 接口适配层与本地资源路径
+    // 1. SillyTavern 接口适配层与动态资源路径
     // ===========================
     function getCtx() {
         return typeof SillyTavern !== 'undefined' && SillyTavern.getContext
@@ -49,32 +62,39 @@
     }
 
     function getExtensionBaseUrl() {
-        if (SCRIPT_SRC) {
+        if (SCRIPT_URL) {
             try {
-                return new URL('.', SCRIPT_SRC).href;
+                return new URL('.', SCRIPT_URL).href;
             } catch (_) { /* ignore */ }
         }
-        return `/scripts/extensions/third-party/${REPO_DIR_NAME}/`;
+        const pathname = window.location.pathname || '/';
+        const prefix = pathname.endsWith('/') ? pathname : pathname.replace(/[^/]*$/, '/');
+        return `${window.location.origin}${prefix}scripts/extensions/third-party/${REPO_DIR_NAME}/`;
     }
 
     function getAssetUrl(fileName) {
         const clean = String(fileName || '').replace(/^\//, '');
-        const withVersion = clean.includes('?v=1.0.1') ? clean : `${clean}${ASSET_VERSION}`;
-        return `${getExtensionBaseUrl()}${withVersion}`;
+        const hasVersion = clean.includes('?v=');
+        const target = hasVersion ? clean : `${clean}${ASSET_VERSION}`;
+        try {
+            return new URL(target, getExtensionBaseUrl()).href;
+        } catch (_) {
+            return `${getExtensionBaseUrl()}${target}`;
+        }
     }
 
     function getWillowImageUrl() {
-        return getAssetUrl(BG_IMAGE_NAME);
+        return getAssetUrl(BG_IMAGE_FILE);
     }
 
     function ensureStyleSheetLoaded() {
-        const href = getAssetUrl(STYLE_FILE_NAME);
+        const href = getAssetUrl(STYLE_FILE);
         const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(link => {
             const raw = link.getAttribute('href') || '';
-            return raw.includes(`${REPO_DIR_NAME}/style.css`);
+            return raw.includes(`/${REPO_DIR_NAME}/`) && raw.includes('.css');
         });
         if (existing) {
-            if (!(existing.getAttribute('href') || '').endsWith(ASSET_VERSION)) {
+            if ((existing.getAttribute('href') || '') !== href) {
                 existing.setAttribute('href', href);
             }
             return;
@@ -83,7 +103,7 @@
         link.rel = 'stylesheet';
         link.type = 'text/css';
         link.href = href;
-        document.head.appendChild(link);
+        (document.head || document.documentElement).appendChild(link);
     }
 
     function getHeaders(ctx) {
@@ -102,7 +122,7 @@
         }
         const s = ctx.extensionSettings[EXT_NAME];
         if (!s.trees) s.trees = {};
-        if (!s.fabPos) s.fabPos = { right: 16, bottom: 110 };
+        if (!s.fabPos) s.fabPos = { right: 14, bottom: 110 };
         return s;
     }
 
@@ -168,7 +188,7 @@
         if (!el) {
             el = document.createElement('div');
             el.id = 'bt-toast';
-            document.body.appendChild(el);
+            (document.body || document.documentElement).appendChild(el);
         }
         el.textContent = msg;
         el.className = `bt-toast show ${type}`;
@@ -178,7 +198,6 @@
 
     // ===========================
     // 2. 分支树数据结构管理 (branch_tree)
-    // 每个节点: { id, chatFile, label, parentId, forkMesId, createdAt }
     // ===========================
     function ensureCurrentTree() {
         const scope = getScopeInfo();
@@ -369,7 +388,7 @@
                     </div>
                 </div>
             `;
-            document.body.appendChild(overlay);
+            (document.body || document.documentElement).appendChild(overlay);
             requestAnimationFrame(() => overlay.classList.add('is-open'));
 
             const input = overlay.querySelector('#bt-modal-input');
@@ -639,13 +658,39 @@
     }
 
     // ===========================
-    // 7. 悬浮圆钮、通透顶栏管理窗与触控拖拽
+    // 7. 强制挂载悬浮入口、防出界拖动与 #extensionsMenu 备用入口
     // ===========================
-    function createUI() {
-        ensureStyleSheetLoaded();
+    function clampFabPosition(right, bottom) {
+        const size = 48;
+        const margin = 8;
+        const maxRight = Math.max(margin, (window.innerWidth || 360) - size - margin);
+        const maxBottom = Math.max(margin, (window.innerHeight || 640) - size - margin);
+        return {
+            right: Math.min(maxRight, Math.max(margin, Number.isFinite(right) ? right : 14)),
+            bottom: Math.min(maxBottom, Math.max(margin, Number.isFinite(bottom) ? bottom : 110)),
+        };
+    }
 
-        if (!document.getElementById(FAB_ID)) {
-            const fab = document.createElement('button');
+    function applyFabPosition(fab, pos) {
+        const safe = clampFabPosition(pos.right, pos.bottom);
+        fab.style.setProperty('position', 'fixed', 'important');
+        fab.style.setProperty('left', 'auto', 'important');
+        fab.style.setProperty('top', 'auto', 'important');
+        fab.style.setProperty('right', `${safe.right}px`, 'important');
+        fab.style.setProperty('bottom', `${safe.bottom}px`, 'important');
+        fab.style.setProperty('z-index', '2147483647', 'important');
+        fab.style.setProperty('display', 'flex', 'important');
+        fab.style.setProperty('visibility', 'visible', 'important');
+        fab.style.setProperty('opacity', '1', 'important');
+    }
+
+    function forceMountFabToBody() {
+        const body = document.body || document.documentElement;
+        if (!body) return null;
+
+        let fab = document.getElementById(FAB_ID);
+        if (!fab) {
+            fab = document.createElement('button');
             fab.id = FAB_ID;
             fab.type = 'button';
             fab.title = '打开剧情分支树';
@@ -660,14 +705,47 @@
                     <circle cx="14" cy="7.2" r="1.9" fill="rgba(255, 255, 255, 0.92)" />
                 </svg>
             `;
-            const settings = getSettings();
-            fab.style.right = `${settings.fabPos.right}px`;
-            fab.style.bottom = `${settings.fabPos.bottom}px`;
-            document.body.appendChild(fab);
             bindFabDrag(fab);
         }
 
-        if (!document.getElementById(OVERLAY_ID)) {
+        if (fab.parentElement !== body) {
+            body.appendChild(fab);
+        }
+
+        const settings = getSettings();
+        if (!isDragging) {
+            applyFabPosition(fab, settings.fabPos);
+        }
+        return fab;
+    }
+
+    function injectExtensionsMenuItem() {
+        const menu = document.getElementById('extensionsMenu');
+        if (!menu || document.getElementById(EXT_MENU_ITEM_ID)) return;
+
+        const item = document.createElement('div');
+        item.id = EXT_MENU_ITEM_ID;
+        item.className = 'list-group-item flex-container flexGap5 interactable';
+        item.setAttribute('tabindex', '0');
+        item.setAttribute('role', 'button');
+        item.innerHTML = `
+            <i class="fa-solid fa-code-branch extensionsMenuExtensionIcon"></i>
+            <span>剧情分支树</span>
+        `;
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openDrawer();
+        });
+        menu.appendChild(item);
+    }
+
+    function createUI() {
+        ensureStyleSheetLoaded();
+        forceMountFabToBody();
+
+        const body = document.body || document.documentElement;
+        if (body && !document.getElementById(OVERLAY_ID)) {
             const overlay = document.createElement('div');
             overlay.id = OVERLAY_ID;
             overlay.innerHTML = `
@@ -685,7 +763,7 @@
                     </div>
                 </aside>
             `;
-            document.body.appendChild(overlay);
+            body.appendChild(overlay);
 
             overlay.addEventListener('click', (e) => {
                 if (e.target === overlay) closeDrawer();
@@ -693,18 +771,25 @@
             overlay.querySelector('#bt-btn-close').addEventListener('click', closeDrawer);
             overlay.querySelector('#bt-btn-new-here').addEventListener('click', () => triggerCreateBranch(null));
         }
+
+        injectExtensionsMenuItem();
     }
 
     function bindFabDrag(fab) {
-        let startX = 0, startY = 0, startRight = 16, startBottom = 110;
+        let startX = 0;
+        let startY = 0;
+        let startRight = 14;
+        let startBottom = 110;
 
         const onStart = (clientX, clientY) => {
+            const s = getSettings();
+            const safe = clampFabPosition(s.fabPos.right, s.fabPos.bottom);
             isDragging = true;
             dragMoved = false;
             startX = clientX;
             startY = clientY;
-            startRight = parseFloat(fab.style.right) || 16;
-            startBottom = parseFloat(fab.style.bottom) || 110;
+            startRight = safe.right;
+            startBottom = safe.bottom;
             fab.classList.add('is-dragging');
         };
 
@@ -713,10 +798,10 @@
             const dx = startX - clientX;
             const dy = startY - clientY;
             if (Math.abs(dx) > 5 || Math.abs(dy) > 5) dragMoved = true;
-            const maxR = Math.max(12, window.innerWidth - 56);
-            const maxB = Math.max(12, window.innerHeight - 56);
-            fab.style.right = `${Math.min(maxR, Math.max(8, startRight + dx))}px`;
-            fab.style.bottom = `${Math.min(maxB, Math.max(8, startBottom + dy))}px`;
+            applyFabPosition(fab, {
+                right: startRight + dx,
+                bottom: startBottom + dy,
+            });
         };
 
         const onEnd = () => {
@@ -724,12 +809,17 @@
             isDragging = false;
             fab.classList.remove('is-dragging');
             if (dragMoved) {
+                const safe = clampFabPosition(
+                    parseFloat(fab.style.right),
+                    parseFloat(fab.style.bottom)
+                );
                 const s = getSettings();
                 s.fabPos = {
-                    right: Math.round(parseFloat(fab.style.right) || 16),
-                    bottom: Math.round(parseFloat(fab.style.bottom) || 110),
+                    right: Math.round(safe.right),
+                    bottom: Math.round(safe.bottom),
                 };
                 saveSettings();
+                applyFabPosition(fab, s.fabPos);
             } else {
                 openDrawer();
             }
@@ -745,6 +835,7 @@
     }
 
     function openDrawer() {
+        createUI();
         const overlay = document.getElementById(OVERLAY_ID);
         if (!overlay) return;
         renderDrawerContent();
@@ -814,23 +905,36 @@
     }
 
     // ===========================
-    // 9. 初始化
+    // 9. 初始化与安卓窄屏兜底
     // ===========================
-    function init() {
-        const ctx = getCtx();
-        if (!ctx) {
-            setTimeout(init, 600);
-            return;
-        }
+    function startFabKeepAlive() {
+        if (fabEnsureTimer) return;
+        fabEnsureTimer = setInterval(() => {
+            forceMountFabToBody();
+            injectExtensionsMenuItem();
+        }, 1800);
 
+        window.addEventListener('resize', () => {
+            const fab = document.getElementById(FAB_ID);
+            if (fab && !isDragging) {
+                applyFabPosition(fab, getSettings().fabPos);
+            }
+        });
+    }
+
+    function init() {
         createUI();
         injectBranchButtons();
         setupForkFloorGuard();
+        startFabKeepAlive();
 
-        if (ctx.eventSource && ctx.event_types) {
+        const ctx = getCtx();
+        if (ctx && ctx.eventSource && ctx.event_types) {
             const { eventSource, event_types } = ctx;
             const refresh = () => {
                 setTimeout(() => {
+                    forceMountFabToBody();
+                    injectExtensionsMenuItem();
                     injectBranchButtons();
                     if (document.getElementById(OVERLAY_ID)?.classList.contains('is-open')) {
                         renderDrawerContent();
@@ -849,12 +953,28 @@
             domObserver.observe(chatEl, { childList: true, subtree: false });
         }
 
+        const extMenu = document.getElementById('extensionsMenu');
+        if (extMenu && !extMenuObserver) {
+            extMenuObserver = new MutationObserver(() => injectExtensionsMenuItem());
+            extMenuObserver.observe(extMenu, { childList: true, subtree: false });
+        }
+
         console.log(`[${EXT_NAME}] 剧情分支树插件已加载`);
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(init, 500));
+        document.addEventListener('DOMContentLoaded', () => {
+            createUI();
+            setTimeout(init, 350);
+        });
     } else {
-        setTimeout(init, 500);
+        createUI();
+        setTimeout(init, 350);
     }
+
+    // 二次延迟兜底，防止 APK WebView 首屏布局覆盖
+    setTimeout(() => {
+        createUI();
+        startFabKeepAlive();
+    }, 1500);
 })();

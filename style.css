@@ -9,6 +9,7 @@
     --bt-muted: rgba(224, 238, 246, 0.68);
     --bt-white-glow: rgba(235, 248, 255, 0.48);
     --bt-danger: #f59494;
+    --bt-willow-img: url("mmexport1798649939592.jpg?v=1.0.1");
 }
 
 /* 右下角深暗微光悬浮圆钮（不受日间主题反色影响） */
@@ -212,6 +213,7 @@
     width: 100%;
     height: 440px;
     margin-bottom: -410px;
+    background-image: var(--bt-willow-img);
     background-position: center top;
     background-size: contain;
     background-repeat: no-repeat;

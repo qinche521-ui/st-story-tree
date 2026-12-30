@@ -10,7 +10,7 @@
     const REPO_DIR_NAME = 'st-story-tree';
     const ASSET_VERSION = '?v=1.0.1';
     const BG_IMAGE_FILE = 'mmexport1798649939592.jpg';
-    const STYLE_FILE = 'style.css';
+    const STYLE_FILE = 'stylev2.css';
 
     const FAB_ID = 'bt-fab-btn';
     const OVERLAY_ID = 'bt-drawer-overlay';
@@ -19,14 +19,7 @@
     const MSG_BTN_CLASS = 'bt-msg-branch-btn';
     const EXT_MENU_ITEM_ID = 'bt-extensions-menu-item';
 
-    const MODULE_URL = (function () {
-        try {
-            if (typeof import.meta !== 'undefined' && import.meta.url) {
-                return import.meta.url;
-            }
-        } catch (_) { /* ignore */ }
-        return '';
-    })();
+    const MODULE_URL = '';
 
     const SCRIPT_URL = (function () {
         if (MODULE_URL) return MODULE_URL;

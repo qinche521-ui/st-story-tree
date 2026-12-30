@@ -1,30 +1,31 @@
-/* 剧情许愿树扩展样式 — 深色半透明磨砂玻璃 + 朱红点缀，适配手机与 iPad */
+/* st-story-tree 界面样式 — 深暗磨砂 + 滤色柳枝底图 + 微光绸签 */
 :root {
-    --bt-bg: rgba(16, 17, 23, 0.82);
-    --bt-surface: rgba(255, 255, 255, 0.055);
-    --bt-surface-hover: rgba(255, 255, 255, 0.1);
-    --bt-border: rgba(255, 255, 255, 0.12);
-    --bt-text: var(--SmartThemeBodyColor, #f2eee9);
-    --bt-muted: rgba(242, 238, 233, 0.6);
-    --bt-vermilion: #df4d3f;
-    --bt-vermilion-glow: rgba(255, 114, 96, 0.48);
-    --bt-tag-bg: rgba(34, 23, 25, 0.88);
-    --bt-danger: #f37b72;
+    --bt-bg: rgba(9, 12, 18, 0.84);
+    --bt-surface: rgba(255, 255, 255, 0.05);
+    --bt-surface-hover: rgba(255, 255, 255, 0.11);
+    --bt-border: rgba(166, 224, 245, 0.16);
+    --bt-text: var(--SmartThemeBodyColor, #eef6fa);
+    --bt-muted: rgba(220, 236, 244, 0.58);
+    --bt-cyan-glow: rgba(128, 226, 255, 0.45);
+    --bt-rose-glow: rgba(255, 182, 206, 0.42);
+    --bt-silk-bg: rgba(18, 26, 36, 0.56);
+    --bt-silk-active: rgba(34, 48, 66, 0.72);
+    --bt-danger: #f58b8b;
 }
 
-/* 悬浮许愿树圆钮 */
+/* 右下角深暗微光悬浮圆钮 */
 #bt-fab-btn {
     position: fixed;
     z-index: 2999;
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 120, 104, 0.28);
-    background: rgba(18, 19, 26, 0.78);
+    border: 1px solid rgba(154, 228, 255, 0.28);
+    background: radial-gradient(circle at 30% 25%, rgba(44, 66, 86, 0.55), rgba(10, 14, 22, 0.86));
     color: var(--bt-text);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 0 14px rgba(120, 214, 248, 0.18);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -35,8 +36,8 @@
     transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 #bt-fab-btn:hover {
-    border-color: rgba(255, 118, 102, 0.55);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), 0 0 14px rgba(223, 77, 63, 0.22);
+    border-color: rgba(176, 238, 255, 0.62);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.54), 0 0 18px var(--bt-cyan-glow);
 }
 #bt-fab-btn:active,
 #bt-fab-btn.is-dragging {
@@ -49,9 +50,9 @@
     position: fixed;
     inset: 0;
     z-index: 3000;
-    background: rgba(5, 6, 10, 0.48);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    background: rgba(3, 5, 9, 0.52);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.22s ease;
@@ -65,14 +66,15 @@
     pointer-events: auto;
 }
 
-/* 圆角磨砂悬浮管理窗 */
+/* 深暗色半透明磨砂管理窗 */
 #bt-drawer {
+    position: relative;
     width: min(94vw, 430px);
     height: min(88dvh, 720px);
     border-radius: 22px;
     background: var(--bt-bg);
     color: var(--bt-text);
-    border: 1px solid rgba(255, 122, 106, 0.22);
+    border: 1px solid rgba(154, 228, 255, 0.2);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
     display: flex;
@@ -80,18 +82,21 @@
     overflow: hidden;
     transform: translateY(14px) scale(0.98);
     transition: transform 0.25s cubic-bezier(0.22, 0.85, 0.26, 1);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 #bt-drawer-overlay.is-open #bt-drawer {
     transform: translateY(0) scale(1);
 }
 
 .bt-drawer-header {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 13px 16px;
     border-bottom: 1px solid var(--bt-border);
+    background: rgba(9, 13, 20, 0.55);
     gap: 8px;
 }
 .bt-drawer-title-wrap {
@@ -99,17 +104,17 @@
     align-items: center;
     gap: 8px;
 }
-.bt-title-knot {
-    width: 9px;
-    height: 9px;
+.bt-title-spark {
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    background: var(--bt-vermilion);
-    box-shadow: 0 0 10px var(--bt-vermilion-glow);
+    background: #a5f3fc;
+    box-shadow: 0 0 10px var(--bt-cyan-glow);
 }
 .bt-drawer-title {
     font-size: 15px;
     font-weight: 600;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.4px;
 }
 .bt-drawer-header-actions {
     display: flex;
@@ -133,190 +138,202 @@
 }
 
 .bt-drawer-body {
+    position: relative;
     flex: 1;
-    overflow: auto;
-    padding: 10px 12px 16px;
+    overflow-y: auto;
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
 }
 .bt-drawer-footer {
-    padding: 10px 14px;
+    position: relative;
+    z-index: 2;
+    padding: 9px 14px;
     font-size: 11px;
     color: var(--bt-muted);
     border-top: 1px solid var(--bt-border);
+    background: rgba(9, 13, 20, 0.62);
     text-align: center;
 }
 
 .bt-empty {
-    padding: 56px 20px;
+    position: relative;
+    z-index: 2;
+    padding: 64px 20px;
     text-align: center;
     font-size: 13px;
     color: var(--bt-muted);
 }
 
-/* 古树骨架与红绳签牌舞台 */
-.bt-wish-stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 100%;
+/* 本地柳枝底图：滤色融合 + 径向羽化遮罩，消除生硬黑框 */
+.bt-willow-stage {
+    position: relative;
+    min-height: 100%;
+    padding: 18px 14px 28px;
+    box-sizing: border-box;
 }
-.bt-tree-banner {
-    max-width: 100%;
-    display: flex;
-    justify-content: center;
-    margin-bottom: -14px;
+.bt-willow-bg {
+    position: sticky;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 420px;
+    margin-bottom: -380px;
+    background-position: center top;
+    background-size: cover;
+    background-repeat: no-repeat;
+    mix-blend-mode: screen;
+    opacity: 0.72;
     pointer-events: none;
+    mask-image: radial-gradient(ellipse 84% 76% at 50% 34%, #000 32%, rgba(0, 0, 0, 0.55) 64%, transparent 96%);
+    -webkit-mask-image: radial-gradient(ellipse 84% 76% at 50% 34%, #000 32%, rgba(0, 0, 0, 0.55) 64%, transparent 96%);
 }
-.bt-wish-tree-svg {
-    width: 100%;
-    max-width: 400px;
-    height: auto;
-    display: block;
+.bt-willow-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 50% 18%, rgba(128, 226, 255, 0.08), transparent 62%),
+        linear-gradient(180deg, rgba(9, 12, 18, 0.35) 0%, rgba(9, 12, 18, 0.12) 48%, rgba(9, 12, 18, 0.72) 100%);
 }
 
-/* 按创建顺序垂落的红绳签牌流 */
-.bt-wish-rack {
-    width: 100%;
+/* 错落垂挂的微光绸签区 */
+.bt-ribbon-field {
+    position: relative;
+    z-index: 2;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-    gap: 10px 10px;
-    padding-top: 2px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+    align-items: start;
 }
 
-@keyframes btCordSway {
+@keyframes btSilkSway {
     0%, 100% {
-        transform: rotate(-1.6deg);
+        transform: translateY(var(--bt-drop, 12px)) rotate(calc(var(--bt-tilt, 0deg) - 1.3deg));
     }
     50% {
-        transform: rotate(1.9deg);
+        transform: translateY(calc(var(--bt-drop, 12px) + 2px)) rotate(calc(var(--bt-tilt, 0deg) + 1.5deg));
     }
 }
 
-@keyframes btActiveGlow {
+@keyframes btButterflyPulse {
     0%, 100% {
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), 0 0 12px rgba(255, 110, 94, 0.34);
+        opacity: 0.78;
+        transform: translateY(0) scale(1);
     }
     50% {
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), 0 0 20px rgba(255, 124, 108, 0.62);
+        opacity: 1;
+        transform: translateY(-2px) scale(1.08);
     }
 }
 
-.bt-wish-item {
+.bt-ribbon-slot {
     display: flex;
     flex-direction: column;
     align-items: center;
     transform-origin: top center;
+    transform: translateY(var(--bt-drop, 12px)) rotate(var(--bt-tilt, 0deg));
 }
-.bt-wish-item.is-current {
-    animation: btCordSway 3.2s ease-in-out infinite;
+.bt-ribbon-slot.is-current {
+    animation: btSilkSway 3.6s ease-in-out infinite;
     animation-delay: var(--bt-delay, 0s);
 }
 
-.bt-cord-svg {
-    display: block;
-    margin-bottom: -3px;
-    overflow: visible;
+.bt-silk-thread {
+    width: 1px;
+    background: linear-gradient(180deg, rgba(166, 236, 255, 0.12), rgba(166, 236, 255, 0.62));
+    pointer-events: none;
+}
+.bt-ribbon-slot.is-current .bt-silk-thread {
+    background: linear-gradient(180deg, rgba(166, 236, 255, 0.25), rgba(255, 206, 224, 0.92));
+    box-shadow: 0 0 6px var(--bt-cyan-glow);
 }
 
-.bt-wish-tag {
+/* 细长半透明流光绸签 */
+.bt-silk-ribbon {
     position: relative;
     width: 100%;
-    border-radius: 12px;
-    border: 1px solid rgba(223, 77, 63, 0.34);
-    background: var(--bt-tag-bg);
+    min-height: 36px;
+    padding: 7px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(166, 224, 245, 0.22);
+    background: linear-gradient(120deg, var(--bt-silk-bg), rgba(255, 255, 255, 0.04));
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    padding: 8px 8px 7px 10px;
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 4px;
-    transition: transform 0.16s ease, border-color 0.16s ease;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
-.bt-wish-tag::before {
-    content: "";
-    position: absolute;
-    top: -4px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--bt-vermilion);
-    border: 1px solid rgba(255, 224, 218, 0.55);
-}
-.bt-wish-item.is-current .bt-wish-tag {
-    border-color: rgba(255, 132, 116, 0.9);
-    background: linear-gradient(180deg, rgba(84, 31, 29, 0.92), rgba(34, 20, 22, 0.92));
-    animation: btActiveGlow 2.8s ease-in-out infinite;
+.bt-silk-ribbon:hover {
+    border-color: rgba(176, 238, 255, 0.56);
+    background: var(--bt-silk-active);
 }
 
-.bt-wish-hit {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    text-align: left;
+.bt-ribbon-slot.is-current .bt-silk-ribbon {
+    border-color: rgba(186, 242, 255, 0.85);
+    background: linear-gradient(120deg, rgba(36, 56, 76, 0.78), rgba(66, 46, 66, 0.66));
+    box-shadow: 0 0 14px rgba(136, 228, 255, 0.34), inset 0 0 8px rgba(255, 202, 222, 0.2);
+}
+
+.bt-butterfly-mark {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    animation: btButterflyPulse 2.6s ease-in-out infinite;
+    filter: drop-shadow(0 0 6px var(--bt-rose-glow));
+}
+
+.bt-ribbon-label {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.25px;
     color: var(--bt-text);
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-.bt-wish-seq {
-    display: inline-block;
-    font-size: 10px;
-    color: #ff9486;
-    font-weight: 600;
-    letter-spacing: 0.4px;
-}
-.bt-wish-label {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.3;
-    word-break: break-word;
-    padding-right: 2px;
-}
-.bt-wish-meta {
-    font-size: 10px;
-    color: var(--bt-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/* 克制操作小按钮（不遮挡签牌主文） */
-.bt-wish-ops {
+/* 克制角落迷你图标：默认极淡，悬停或长按揭开 */
+.bt-ribbon-ops {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
     display: flex;
-    flex-direction: column;
-    gap: 3px;
-    flex-shrink: 0;
-    opacity: 0.68;
+    gap: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
+    background: rgba(10, 14, 22, 0.82);
+    border-radius: 999px;
+    padding: 1px 3px;
 }
-.bt-wish-tag:hover .bt-wish-ops,
-.bt-wish-item.is-current .bt-wish-ops {
-    opacity: 1;
+.bt-silk-ribbon:hover .bt-ribbon-ops,
+.bt-ribbon-slot.is-revealed .bt-ribbon-ops {
+    opacity: 0.88;
+    pointer-events: auto;
 }
-.bt-mini-op {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.05);
+.bt-micro-btn {
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
     color: var(--bt-muted);
     font-size: 10px;
     line-height: 1;
     padding: 0;
     cursor: pointer;
 }
-.bt-mini-op:hover {
-    color: var(--bt-text);
-    border-color: rgba(255, 132, 116, 0.5);
+.bt-micro-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
 }
-.bt-mini-op.danger:hover {
+.bt-micro-btn.danger:hover {
     color: var(--bt-danger);
-    border-color: rgba(243, 123, 114, 0.6);
 }
 
 /* 按钮 */
@@ -332,17 +349,17 @@
 .bt-btn-sm {
     padding: 5px 10px;
 }
-.bt-btn-vermilion {
-    background: linear-gradient(135deg, #e55345, #b93329);
-    color: #fff8f6;
-    border-color: rgba(255, 155, 142, 0.35);
+.bt-btn-luminous {
+    background: linear-gradient(135deg, rgba(84, 178, 214, 0.34), rgba(142, 112, 176, 0.32));
+    color: #f4fbff;
+    border-color: rgba(176, 238, 255, 0.45);
     font-weight: 600;
-    box-shadow: 0 4px 14px rgba(223, 77, 63, 0.32);
+    box-shadow: 0 4px 14px rgba(84, 178, 214, 0.18);
 }
 .bt-btn-danger {
-    background: rgba(243, 123, 114, 0.2);
-    color: #ffb3ad;
-    border-color: rgba(243, 123, 114, 0.5);
+    background: rgba(245, 139, 139, 0.2);
+    color: #ffc5c5;
+    border-color: rgba(245, 139, 139, 0.45);
     font-weight: 600;
 }
 .bt-btn-ghost {
@@ -350,12 +367,12 @@
     color: var(--bt-muted);
 }
 
-/* 统一深色磨砂 + 朱红点缀弹窗 */
+/* 深暗微光弹窗 */
 #bt-modal-overlay {
     position: fixed;
     inset: 0;
     z-index: 3200;
-    background: rgba(6, 7, 11, 0.64);
+    background: rgba(4, 6, 11, 0.66);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     display: flex;
@@ -371,30 +388,30 @@
 .bt-modal-card {
     position: relative;
     width: 100%;
-    max-width: 348px;
+    max-width: 344px;
     border-radius: 18px;
     overflow: hidden;
-    background: rgba(20, 20, 27, 0.9);
+    background: rgba(12, 17, 26, 0.92);
     backdrop-filter: blur(22px);
     -webkit-backdrop-filter: blur(22px);
-    border: 1px solid rgba(223, 77, 63, 0.34);
+    border: 1px solid rgba(166, 224, 245, 0.28);
     padding: 18px 16px 16px;
     color: var(--bt-text);
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), 0 0 24px rgba(223, 77, 63, 0.14);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), 0 0 22px rgba(128, 226, 255, 0.12);
 }
-.bt-modal-accent-bar {
+.bt-modal-glow-line {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, #b93329, #ff7a6a, #b93329);
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(166, 236, 255, 0.85), rgba(255, 198, 218, 0.72), transparent);
 }
 .bt-modal-title {
     font-size: 15px;
     font-weight: 600;
     margin-bottom: 6px;
-    color: #fff6f4;
+    color: #f4fbff;
 }
 .bt-modal-desc {
     font-size: 12px;
@@ -410,7 +427,7 @@
     width: 100%;
     box-sizing: border-box;
     border-radius: 11px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(166, 224, 245, 0.2);
     background: rgba(255, 255, 255, 0.05);
     color: var(--bt-text);
     padding: 10px 12px;
@@ -421,8 +438,8 @@
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .bt-modal-input:focus {
-    border-color: rgba(255, 118, 102, 0.82);
-    box-shadow: 0 0 0 3px rgba(223, 77, 63, 0.2);
+    border-color: rgba(176, 238, 255, 0.75);
+    box-shadow: 0 0 0 3px rgba(128, 226, 255, 0.18);
 }
 .bt-modal-actions {
     display: flex;
@@ -430,9 +447,9 @@
     gap: 8px;
 }
 
-/* 消息定位高亮动画 */
+/* 消息定位高亮 */
 .bt-floor-highlight {
-    outline: 2px solid rgba(255, 118, 102, 0.88) !important;
+    outline: 2px solid rgba(166, 236, 255, 0.82) !important;
     outline-offset: 2px;
     border-radius: 8px;
     transition: outline 0.3s ease;
@@ -445,9 +462,9 @@
     bottom: 28px;
     transform: translateX(-50%) translateY(16px);
     z-index: 3300;
-    background: rgba(22, 20, 26, 0.94);
-    color: #fff6f4;
-    border: 1px solid rgba(223, 77, 63, 0.42);
+    background: rgba(12, 17, 26, 0.94);
+    color: #f4fbff;
+    border: 1px solid rgba(166, 224, 245, 0.34);
     padding: 8px 15px;
     border-radius: 999px;
     font-size: 12px;
@@ -460,7 +477,7 @@
     transform: translateX(-50%) translateY(0);
 }
 
-/* 手机端窄屏优化 */
+/* 手机端与 iPad 适配 */
 @media (max-width: 520px) {
     #bt-drawer-overlay {
         justify-content: center;
@@ -472,8 +489,10 @@
         height: 82dvh;
         border-radius: 20px;
     }
-    .bt-wish-rack {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
+    .bt-ribbon-field {
+        gap: 10px 10px;
+    }
+    .bt-silk-ribbon {
+        padding: 7px 8px;
     }
 }

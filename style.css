@@ -1,9 +1,8 @@
-/* st-story-tree — 通透顶栏 + 滤色发光树底图 + 竖排细长微光吊牌 */
+/* st-story-tree — 无框通透悬浮视觉 + 滤色发光树底图 + 竖排细长微光吊牌 */
 :root {
-    --bt-bg: rgba(9, 12, 18, 0.82);
     --bt-silver-line: rgba(212, 234, 246, 0.34);
     --bt-silver-bright: rgba(244, 251, 255, 0.92);
-    --bt-tag-surface: rgba(13, 18, 26, 0.42);
+    --bt-tag-surface: rgba(13, 18, 26, 0.36);
     --bt-text: var(--SmartThemeBodyColor, #edf6fb);
     --bt-muted: rgba(224, 238, 246, 0.58);
     --bt-white-glow: rgba(235, 248, 255, 0.48);
@@ -18,11 +17,11 @@
     height: 48px;
     border-radius: 50%;
     border: 1px solid var(--bt-silver-line);
-    background: radial-gradient(circle at 30% 25%, rgba(44, 62, 78, 0.46), rgba(10, 14, 22, 0.84));
+    background: radial-gradient(circle at 30% 25%, rgba(44, 62, 78, 0.42), rgba(10, 14, 22, 0.72));
     color: var(--bt-text);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 0 14px rgba(206, 236, 255, 0.16);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34), 0 0 14px rgba(206, 236, 255, 0.16);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -34,7 +33,7 @@
 }
 #bt-fab-btn:hover {
     border-color: var(--bt-silver-bright);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.54), 0 0 18px var(--bt-white-glow);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 18px var(--bt-white-glow);
 }
 #bt-fab-btn:active,
 #bt-fab-btn.is-dragging {
@@ -42,65 +41,67 @@
     transform: scale(1.06);
 }
 
-/* 管理窗遮罩 */
+/* 无框遮罩：仅做极轻暗角过渡，不压暗或框死聊天背景 */
 #bt-drawer-overlay {
     position: fixed;
     inset: 0;
     z-index: 3000;
-    background: rgba(3, 5, 9, 0.5);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: radial-gradient(ellipse 72% 78% at 84% 50%, rgba(7, 10, 16, 0.34) 0%, rgba(7, 10, 16, 0.12) 58%, transparent 100%);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.22s ease;
+    transition: opacity 0.24s ease;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 12px;
+    padding: 12px 14px;
 }
 #bt-drawer-overlay.is-open {
     opacity: 1;
     pointer-events: auto;
 }
 
-/* 深暗色半透明磨砂管理窗 */
+/* 无框通透悬浮容器：去底色、去边框、去卡片圆角与厚重阴影 */
 #bt-drawer {
     position: relative;
     width: min(94vw, 430px);
     height: min(88dvh, 720px);
-    border-radius: 22px;
-    background: var(--bt-bg);
+    border-radius: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     color: var(--bt-text);
-    border: 1px solid rgba(212, 234, 246, 0.2);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    transform: translateY(14px) scale(0.98);
-    transition: transform 0.25s cubic-bezier(0.22, 0.85, 0.26, 1);
-    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62);
+    overflow: visible;
+    transform: translateY(12px);
+    transition: transform 0.26s cubic-bezier(0.22, 0.85, 0.26, 1);
+    mask-image: radial-gradient(ellipse 94% 92% at 50% 50%, #000 68%, rgba(0, 0, 0, 0.45) 88%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 94% 92% at 50% 50%, #000 68%, rgba(0, 0, 0, 0.45) 88%, transparent 100%);
 }
 #bt-drawer-overlay.is-open #bt-drawer {
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
 }
 
-/* 通透浮层顶栏：无厚底色、无生硬边框 */
+/* 顶栏直接轻盈悬浮：无底框、无横条、无边框 */
 .bt-drawer-header {
     position: relative;
     z-index: 3;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 16px 10px;
-    background: linear-gradient(180deg, rgba(9, 12, 18, 0.58) 0%, rgba(9, 12, 18, 0) 100%);
+    padding: 12px 10px 6px;
+    background: none;
+    border: 0;
     gap: 10px;
 }
 .bt-drawer-title {
     font-size: 14px;
     font-weight: 500;
-    letter-spacing: 0.14em;
-    color: rgba(242, 248, 252, 0.88);
+    letter-spacing: 0.16em;
+    color: rgba(242, 248, 252, 0.9);
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.65);
 }
 .bt-drawer-header-actions {
     display: flex;
@@ -111,8 +112,10 @@
     height: 28px;
     padding: 0 11px;
     border-radius: 999px;
-    border: 1px solid rgba(224, 240, 250, 0.34);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(224, 240, 250, 0.28);
+    background: rgba(10, 14, 22, 0.22);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     color: rgba(240, 248, 255, 0.88);
     font-size: 11px;
     letter-spacing: 0.04em;
@@ -121,22 +124,22 @@
 }
 .bt-ghost-btn:hover {
     border-color: var(--bt-silver-bright);
-    background: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.08);
 }
 .bt-close-btn {
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    border: 1px solid rgba(224, 240, 250, 0.16);
-    background: rgba(255, 255, 255, 0.02);
-    color: rgba(235, 245, 252, 0.66);
-    font-size: 17px;
+    border: 0;
+    background: transparent;
+    color: rgba(235, 245, 252, 0.64);
+    font-size: 18px;
     line-height: 1;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
     cursor: pointer;
 }
 .bt-close-btn:hover {
     color: #fff;
-    border-color: rgba(224, 240, 250, 0.42);
 }
 
 .bt-drawer-body {
@@ -145,16 +148,23 @@
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
 }
+.bt-drawer-body::-webkit-scrollbar {
+    display: none;
+}
+
 .bt-drawer-footer {
     position: relative;
     z-index: 3;
-    padding: 8px 14px 11px;
+    padding: 6px 12px 10px;
     font-size: 10px;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--bt-muted);
-    background: linear-gradient(0deg, rgba(9, 12, 18, 0.62) 0%, rgba(9, 12, 18, 0) 100%);
+    background: none;
+    border: 0;
     text-align: center;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.75);
 }
 
 .bt-empty {
@@ -166,12 +176,27 @@
     color: var(--bt-muted);
 }
 
-/* 本地发光树底图：滤色 + 径向羽化遮罩 */
+/* 大范围径向羽化底衬 + 滤色发光树底图，边缘自然渗入聊天背景 */
 .bt-willow-stage {
     position: relative;
     min-height: 100%;
     padding: 4px 12px 28px;
     box-sizing: border-box;
+}
+.bt-willow-stage::before {
+    content: "";
+    position: fixed;
+    top: 6%;
+    right: -4%;
+    width: min(98vw, 490px);
+    height: min(88dvh, 760px);
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(ellipse 66% 64% at 54% 46%, rgba(10, 14, 22, 0.34) 0%, rgba(10, 14, 22, 0.16) 56%, transparent 86%);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    mask-image: radial-gradient(ellipse 76% 78% at 54% 48%, #000 35%, rgba(0, 0, 0, 0.45) 72%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 76% 78% at 54% 48%, #000 35%, rgba(0, 0, 0, 0.45) 72%, transparent 100%);
 }
 .bt-willow-bg {
     position: sticky;
@@ -184,16 +209,16 @@
     background-size: cover;
     background-repeat: no-repeat;
     mix-blend-mode: screen;
-    opacity: 0.72;
+    opacity: 0.78;
     pointer-events: none;
-    mask-image: radial-gradient(ellipse 84% 76% at 50% 34%, #000 30%, rgba(0, 0, 0, 0.56) 66%, transparent 96%);
-    -webkit-mask-image: radial-gradient(ellipse 84% 76% at 50% 34%, #000 30%, rgba(0, 0, 0, 0.56) 66%, transparent 96%);
+    mask-image: radial-gradient(ellipse 88% 80% at 50% 34%, #000 28%, rgba(0, 0, 0, 0.55) 64%, transparent 96%);
+    -webkit-mask-image: radial-gradient(ellipse 88% 80% at 50% 34%, #000 28%, rgba(0, 0, 0, 0.55) 64%, transparent 96%);
 }
 .bt-willow-vignette {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(180deg, rgba(9, 12, 18, 0.28) 0%, rgba(9, 12, 18, 0.08) 52%, rgba(9, 12, 18, 0.68) 100%);
+    background: radial-gradient(ellipse 82% 76% at 50% 42%, rgba(9, 12, 18, 0.12) 0%, rgba(9, 12, 18, 0.04) 56%, transparent 94%);
 }
 
 /* 竖排细长吊牌悬挂区 */
@@ -249,8 +274,8 @@
     border-radius: 21px 21px 10px 10px;
     border: 1px solid var(--bt-silver-line);
     background: var(--bt-tag-surface);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -261,7 +286,7 @@
 }
 .bt-tag-shell:hover {
     border-color: rgba(236, 248, 255, 0.65);
-    background: rgba(22, 30, 42, 0.56);
+    background: rgba(22, 30, 42, 0.52);
 }
 
 /* 顶部穿线圆孔 */
@@ -273,14 +298,14 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: rgba(9, 12, 18, 0.88);
+    background: rgba(9, 12, 18, 0.85);
     border: 1px solid rgba(236, 248, 255, 0.68);
 }
 
 /* 当前所在分支：整条签牌边缘泛柔和白光 */
 .bt-hang-item.is-current .bt-tag-shell {
     border-color: var(--bt-silver-bright);
-    background: rgba(34, 46, 62, 0.58);
+    background: rgba(34, 46, 62, 0.52);
     box-shadow: 0 0 16px rgba(240, 249, 255, 0.34), inset 0 0 10px rgba(255, 255, 255, 0.14);
 }
 
@@ -317,7 +342,7 @@
     gap: 4px;
     padding: 3px 5px;
     border-radius: 999px;
-    background: rgba(11, 15, 22, 0.9);
+    background: rgba(11, 15, 22, 0.86);
     border: 1px solid rgba(224, 240, 250, 0.28);
     backdrop-filter: blur(10px);
     opacity: 0;
@@ -377,7 +402,7 @@
     position: fixed;
     inset: 0;
     z-index: 3200;
-    background: rgba(4, 6, 11, 0.65);
+    background: rgba(4, 6, 11, 0.58);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     display: flex;
@@ -396,13 +421,13 @@
     max-width: 340px;
     border-radius: 18px;
     overflow: hidden;
-    background: rgba(12, 17, 26, 0.92);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    background: rgba(12, 17, 26, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     border: 1px solid rgba(224, 240, 250, 0.28);
     padding: 18px 16px 16px;
     color: var(--bt-text);
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
 }
 .bt-modal-glow-line {
     position: absolute;
@@ -464,7 +489,7 @@
     bottom: 28px;
     transform: translateX(-50%) translateY(16px);
     z-index: 3300;
-    background: rgba(12, 17, 26, 0.94);
+    background: rgba(12, 17, 26, 0.9);
     color: #f4fbff;
     border: 1px solid rgba(224, 240, 250, 0.34);
     padding: 8px 15px;
@@ -483,12 +508,19 @@
     #bt-drawer-overlay {
         justify-content: center;
         align-items: flex-end;
-        padding: 8px;
+        padding: 6px 8px;
     }
     #bt-drawer {
         width: 100%;
         height: 82dvh;
-        border-radius: 20px;
+        mask-image: radial-gradient(ellipse 96% 94% at 50% 52%, #000 70%, rgba(0, 0, 0, 0.45) 90%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 96% 94% at 50% 52%, #000 70%, rgba(0, 0, 0, 0.45) 90%, transparent 100%);
+    }
+    .bt-willow-stage::before {
+        top: 14%;
+        right: 0;
+        width: 100vw;
+        height: 82dvh;
     }
     .bt-tag-shell {
         width: 38px;

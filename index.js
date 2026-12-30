@@ -8,7 +8,9 @@
 
     const EXT_NAME = 'st_branch_tree';
     const REPO_DIR_NAME = 'st-story-tree';
-    const BG_IMAGE_NAME = 'mmexport1798649939592.jpg';
+    const ASSET_VERSION = '?v=1.0.1';
+    const BG_IMAGE_NAME = `mmexport1798649939592.jpg${ASSET_VERSION}`;
+    const STYLE_FILE_NAME = `style.css${ASSET_VERSION}`;
 
     const FAB_ID = 'bt-fab-btn';
     const OVERLAY_ID = 'bt-drawer-overlay';
@@ -55,8 +57,33 @@
         return `/scripts/extensions/third-party/${REPO_DIR_NAME}/`;
     }
 
+    function getAssetUrl(fileName) {
+        const clean = String(fileName || '').replace(/^\//, '');
+        const withVersion = clean.includes('?v=1.0.1') ? clean : `${clean}${ASSET_VERSION}`;
+        return `${getExtensionBaseUrl()}${withVersion}`;
+    }
+
     function getWillowImageUrl() {
-        return `${getExtensionBaseUrl()}${BG_IMAGE_NAME}`;
+        return getAssetUrl(BG_IMAGE_NAME);
+    }
+
+    function ensureStyleSheetLoaded() {
+        const href = getAssetUrl(STYLE_FILE_NAME);
+        const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(link => {
+            const raw = link.getAttribute('href') || '';
+            return raw.includes(`${REPO_DIR_NAME}/style.css`);
+        });
+        if (existing) {
+            if (!(existing.getAttribute('href') || '').endsWith(ASSET_VERSION)) {
+                existing.setAttribute('href', href);
+            }
+            return;
+        }
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.type = 'text/css';
+        link.href = href;
+        document.head.appendChild(link);
     }
 
     function getHeaders(ctx) {
@@ -461,7 +488,6 @@
         const ordered = getOrderedNodesByCreation(tree);
         const imgUrl = escapeHtml(getWillowImageUrl());
 
-        // 垂挂吊线长度错落，营造枝头细线悬挂感
         const lineLengths = [26, 54, 34, 62, 22, 48, 38, 58];
 
         const tagsHtml = ordered.map((node, idx) => {
@@ -505,7 +531,7 @@
 
         body.innerHTML = `
             <div class="bt-willow-stage">
-                <div class="bt-willow-bg" style="background-image:url('${imgUrl}');"></div>
+                <div class="bt-willow-bg" style="--bt-willow-img:url('${imgUrl}'); background-image:var(--bt-willow-img);"></div>
                 <div class="bt-willow-vignette"></div>
                 <div class="bt-hang-rack">
                     ${tagsHtml}
@@ -513,7 +539,6 @@
             </div>
         `;
 
-        // 点击/长按展开微调操作；直接切线走 switchToNode
         body.querySelectorAll('.bt-hang-item').forEach(item => {
             const nodeId = item.dataset.id;
             const node = tree.nodes[nodeId];
@@ -548,7 +573,6 @@
                     longPressFired = false;
                     return;
                 }
-                // 首次点击已展开操作栏时，再次点击吊牌才切线；未展开时直接切线
                 if (item.classList.contains('is-actions-open')) {
                     item.classList.remove('is-actions-open');
                     return;
@@ -618,6 +642,8 @@
     // 7. 悬浮圆钮、通透顶栏管理窗与触控拖拽
     // ===========================
     function createUI() {
+        ensureStyleSheetLoaded();
+
         if (!document.getElementById(FAB_ID)) {
             const fab = document.createElement('button');
             fab.id = FAB_ID;

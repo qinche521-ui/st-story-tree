@@ -1,13 +1,14 @@
 /**
  * SillyTavern 剧情分支树扩展插件 (st-story-tree)
  * 纯本地存储、零外部 API、零额外 token 消耗、保留原有 branch_tree 数据结构
- * 兼容：PC / Android Chrome / Android WebView APK / iPad Safari
+ * 兼容：PC / Termux / Android Chrome / Android WebView APK / iPad Safari
  */
 (function () {
     'use strict';
 
     const EXT_NAME = 'st_branch_tree';
     const REPO_DIR_NAME = 'st-story-tree';
+    const BASE_ASSET_PATH = `/scripts/extensions/third-party/${REPO_DIR_NAME}/`;
     const ASSET_VERSION = '?v=1.0.1';
     const BG_IMAGE_FILE = 'mmexport1798649939592.jpg';
     const STYLE_FILE = 'stylev2.css';
@@ -19,23 +20,12 @@
     const MSG_BTN_CLASS = 'bt-msg-branch-btn';
     const EXT_MENU_ITEM_ID = 'bt-extensions-menu-item';
 
-    const MODULE_URL = new URL('/scripts/extensions/third-party/st-story-tree/indexv2.js', location.origin).href;
-
-    const SCRIPT_URL = (function () {
-        if (MODULE_URL) return MODULE_URL;
-        if (document.currentScript && document.currentScript.src) {
-            return document.currentScript.src;
-        }
-        const scripts = Array.from(document.querySelectorAll('script[src]'));
-        const hit = scripts.find(s => s.src.includes(`/${REPO_DIR_NAME}/`));
-        return hit ? hit.src : '';
-    })();
-
     const DEFAULT_SETTINGS = {
         fabPos: { right: 14, bottom: 110 },
-        trees: {}, // { [scopeKey]: { nodes: { [id]: BranchNode } } }
+        trees: {},
     };
 
+    let isInitialized = false;
     let isSwitching = false;
     let isDragging = false;
     let dragMoved = false;
@@ -44,36 +34,31 @@
     let longPressTimer = null;
     let longPressFired = false;
     let fabEnsureTimer = null;
+    let forkGuardBound = false;
+    let resizeBound = false;
 
     // ===========================
-    // 1. SillyTavern 接口适配层与动态资源路径
+    // 1. SillyTavern 接口适配层与静态资源路径
     // ===========================
     function getCtx() {
-        return typeof SillyTavern !== 'undefined' && SillyTavern.getContext
-            ? SillyTavern.getContext()
-            : null;
-    }
-
-    function getExtensionBaseUrl() {
-        if (SCRIPT_URL) {
-            try {
-                return new URL('.', SCRIPT_URL).href;
-            } catch (_) { /* ignore */ }
+        try {
+            if (typeof SillyTavern !== 'undefined' && SillyTavern && typeof SillyTavern.getContext === 'function') {
+                return SillyTavern.getContext();
+            }
+            if (typeof window !== 'undefined' && window.SillyTavern && typeof window.SillyTavern.getContext === 'function') {
+                return window.SillyTavern.getContext();
+            }
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] getContext 异常:`, err);
         }
-        const pathname = window.location.pathname || '/';
-        const prefix = pathname.endsWith('/') ? pathname : pathname.replace(/[^/]*$/, '/');
-        return `${window.location.origin}${prefix}scripts/extensions/third-party/${REPO_DIR_NAME}/`;
+        return null;
     }
 
     function getAssetUrl(fileName) {
-        const clean = String(fileName || '').replace(/^\//, '');
+        const clean = String(fileName || '').replace(/^\/+/, '');
         const hasVersion = clean.includes('?v=');
         const target = hasVersion ? clean : `${clean}${ASSET_VERSION}`;
-        try {
-            return new URL(target, getExtensionBaseUrl()).href;
-        } catch (_) {
-            return `${getExtensionBaseUrl()}${target}`;
-        }
+        return `${BASE_ASSET_PATH}${target}`;
     }
 
     function getWillowImageUrl() {
@@ -81,22 +66,27 @@
     }
 
     function ensureStyleSheetLoaded() {
-        const href = getAssetUrl(STYLE_FILE);
-        const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(link => {
-            const raw = link.getAttribute('href') || '';
-            return raw.includes(`/${REPO_DIR_NAME}/`) && raw.includes('.css');
-        });
-        if (existing) {
-            if ((existing.getAttribute('href') || '') !== href) {
-                existing.setAttribute('href', href);
+        try {
+            const href = getAssetUrl(STYLE_FILE);
+            const links = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
+            const existing = links.find((link) => {
+                const raw = link.getAttribute('href') || '';
+                return raw.includes(`/${REPO_DIR_NAME}/`) && raw.includes('.css');
+            });
+            if (existing) {
+                if ((existing.getAttribute('href') || '') !== href) {
+                    existing.setAttribute('href', href);
+                }
+                return;
             }
-            return;
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.type = 'text/css';
+            link.href = href;
+            (document.head || document.documentElement).appendChild(link);
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] 加载样式表失败:`, err);
         }
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.type = 'text/css';
-        link.href = href;
-        (document.head || document.documentElement).appendChild(link);
     }
 
     function getHeaders(ctx) {
@@ -120,13 +110,19 @@
     }
 
     function saveSettings() {
-        const ctx = getCtx();
-        if (ctx && typeof ctx.saveSettingsDebounced === 'function') {
-            ctx.saveSettingsDebounced();
+        try {
+            const ctx = getCtx();
+            if (ctx && typeof ctx.saveSettingsDebounced === 'function') {
+                ctx.saveSettingsDebounced();
+            }
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] saveSettingsDebounced 异常:`, err);
         }
         try {
             localStorage.setItem(EXT_NAME + '_backup', JSON.stringify(getSettings()));
-        } catch (_) { /* ignore */ }
+        } catch (_) {
+            /* ignore */
+        }
     }
 
     function getScopeInfo() {
@@ -144,7 +140,7 @@
             };
         }
 
-        if (ctx.characterId !== undefined && ctx.characterId !== null && ctx.characters?.[ctx.characterId]) {
+        if (ctx.characterId !== undefined && ctx.characterId !== null && ctx.characters && ctx.characters[ctx.characterId]) {
             const char = ctx.characters[ctx.characterId];
             return {
                 isGroup: false,
@@ -173,20 +169,24 @@
     }
 
     function toast(msg, type = 'info') {
-        if (window.toastr && typeof window.toastr[type] === 'function') {
-            window.toastr[type](msg);
-            return;
+        try {
+            if (window.toastr && typeof window.toastr[type] === 'function') {
+                window.toastr[type](msg);
+                return;
+            }
+            let el = document.getElementById('bt-toast');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'bt-toast';
+                (document.body || document.documentElement).appendChild(el);
+            }
+            el.textContent = msg;
+            el.className = `bt-toast show ${type}`;
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.remove('show'), 2600);
+        } catch (_) {
+            /* ignore */
         }
-        let el = document.getElementById('bt-toast');
-        if (!el) {
-            el = document.createElement('div');
-            el.id = 'bt-toast';
-            (document.body || document.documentElement).appendChild(el);
-        }
-        el.textContent = msg;
-        el.className = `bt-toast show ${type}`;
-        clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
     // ===========================
@@ -203,7 +203,7 @@
         const tree = settings.trees[scope.scopeKey];
         if (!tree.nodes) tree.nodes = {};
 
-        let currentNode = Object.values(tree.nodes).find(n => n.chatFile === scope.chatFile);
+        let currentNode = Object.values(tree.nodes).find((n) => n.chatFile === scope.chatFile);
         if (!currentNode) {
             const id = uid();
             currentNode = {
@@ -223,22 +223,22 @@
 
     function getChildren(tree, parentId) {
         return Object.values(tree.nodes)
-            .filter(n => n.parentId === parentId)
+            .filter((n) => n.parentId === parentId)
             .sort((a, b) => a.createdAt - b.createdAt);
     }
 
     function getProtectedForkFloors(tree, nodeId) {
         const children = getChildren(tree, nodeId);
         return children
-            .map(c => Number(c.forkMesId))
-            .filter(v => Number.isFinite(v) && v >= 0);
+            .map((c) => Number(c.forkMesId))
+            .filter((v) => Number.isFinite(v) && v >= 0);
     }
 
     function getOrderedNodesByCreation(tree) {
         const nodes = Object.values(tree.nodes || {});
         const nodeMap = tree.nodes || {};
         const roots = nodes
-            .filter(n => !n.parentId || !nodeMap[n.parentId])
+            .filter((n) => !n.parentId || !nodeMap[n.parentId])
             .sort((a, b) => a.createdAt - b.createdAt);
 
         const ordered = [];
@@ -254,11 +254,11 @@
             }
         }
 
-        roots.forEach(r => walk(r));
+        roots.forEach((r) => walk(r));
         nodes
-            .filter(n => !visited.has(n.id))
+            .filter((n) => !visited.has(n.id))
             .sort((a, b) => a.createdAt - b.createdAt)
-            .forEach(n => walk(n));
+            .forEach((n) => walk(n));
 
         return ordered;
     }
@@ -349,11 +349,15 @@
     }
 
     function scrollToMessage(mesId) {
-        const el = document.querySelector(`#chat .mes[mesid="${mesId}"]`);
-        if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.add('bt-floor-highlight');
-        setTimeout(() => el.classList.remove('bt-floor-highlight'), 2200);
+        try {
+            const el = document.querySelector(`#chat .mes[mesid="${mesId}"]`);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('bt-floor-highlight');
+            setTimeout(() => el.classList.remove('bt-floor-highlight'), 2200);
+        } catch (_) {
+            /* ignore */
+        }
     }
 
     // ===========================
@@ -551,14 +555,14 @@
             </div>
         `;
 
-        body.querySelectorAll('.bt-hang-item').forEach(item => {
+        body.querySelectorAll('.bt-hang-item').forEach((item) => {
             const nodeId = item.dataset.id;
             const node = tree.nodes[nodeId];
             if (!node) return;
             const shell = item.querySelector('.bt-tag-shell');
 
             const clearAllRevealed = (except) => {
-                body.querySelectorAll('.bt-hang-item.is-actions-open').forEach(el => {
+                body.querySelectorAll('.bt-hang-item.is-actions-open').forEach((el) => {
                     if (el !== except) el.classList.remove('is-actions-open');
                 });
             };
@@ -574,79 +578,87 @@
             };
             const cancelPress = () => clearTimeout(longPressTimer);
 
-            shell?.addEventListener('pointerdown', startPress);
-            shell?.addEventListener('pointerup', cancelPress);
-            shell?.addEventListener('pointercancel', cancelPress);
-            shell?.addEventListener('pointerleave', cancelPress);
+            if (shell) {
+                shell.addEventListener('pointerdown', startPress);
+                shell.addEventListener('pointerup', cancelPress);
+                shell.addEventListener('pointercancel', cancelPress);
+                shell.addEventListener('pointerleave', cancelPress);
 
-            shell?.addEventListener('click', (e) => {
-                if (e.target.closest('.bt-tag-act')) return;
-                if (longPressFired) {
-                    longPressFired = false;
-                    return;
-                }
-                if (item.classList.contains('is-actions-open')) {
-                    item.classList.remove('is-actions-open');
-                    return;
-                }
-                switchToNode(node, true);
-            });
-
-            shell?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
+                shell.addEventListener('click', (e) => {
+                    if (e.target.closest('.bt-tag-act')) return;
+                    if (longPressFired) {
+                        longPressFired = false;
+                        return;
+                    }
+                    if (item.classList.contains('is-actions-open')) {
+                        item.classList.remove('is-actions-open');
+                        return;
+                    }
                     switchToNode(node, true);
-                }
-            });
-
-            item.querySelector('[data-act="rename"]')?.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                const children = getChildren(tree, node.id);
-                if (children.length > 0) {
-                    const proceed = await openModal({
-                        title: '母线重命名提示',
-                        desc: `「${node.label}」已有 ${children.length} 条子支线从它分叉。重命名仅修改树记录，不影响子存档。`,
-                        confirmText: '继续重命名',
-                    });
-                    if (!proceed) return;
-                }
-                const newLabel = await openModal({
-                    title: '重命名分支',
-                    inputValue: node.label,
-                    placeholder: '输入新的分支名称',
-                    confirmText: '保存',
                 });
-                if (newLabel) {
-                    node.label = newLabel;
-                    saveSettings();
-                    renderDrawerContent();
-                }
-            });
 
-            item.querySelector('[data-act="delete"]')?.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                const children = getChildren(tree, node.id);
-                if (children.length > 0) {
-                    await openModal({
-                        title: '母线防误删保护',
-                        desc: `「${node.label}」仍被 ${children.length} 条子支线作为分叉母线，无法直接移除。`,
-                        confirmText: '知道了',
-                    });
-                    return;
-                }
-                const ok = await openModal({
-                    title: '移除末梢节点',
-                    desc: `确定从分支树移除「${node.label}」吗？\n（仅移除树记录，不会删除酒馆原始存档文件）`,
-                    confirmText: '确认移除',
-                    danger: true,
+                shell.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        switchToNode(node, true);
+                    }
                 });
-                if (ok) {
-                    delete tree.nodes[nodeId];
-                    saveSettings();
-                    renderDrawerContent();
-                    toast('已移除末梢节点', 'info');
-                }
-            });
+            }
+
+            const renameBtn = item.querySelector('[data-act="rename"]');
+            if (renameBtn) {
+                renameBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const children = getChildren(tree, node.id);
+                    if (children.length > 0) {
+                        const proceed = await openModal({
+                            title: '母线重命名提示',
+                            desc: `「${node.label}」已有 ${children.length} 条子支线从它分叉。重命名仅修改树记录，不影响子存档。`,
+                            confirmText: '继续重命名',
+                        });
+                        if (!proceed) return;
+                    }
+                    const newLabel = await openModal({
+                        title: '重命名分支',
+                        inputValue: node.label,
+                        placeholder: '输入新的分支名称',
+                        confirmText: '保存',
+                    });
+                    if (newLabel) {
+                        node.label = newLabel;
+                        saveSettings();
+                        renderDrawerContent();
+                    }
+                });
+            }
+
+            const deleteBtn = item.querySelector('[data-act="delete"]');
+            if (deleteBtn) {
+                deleteBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const children = getChildren(tree, node.id);
+                    if (children.length > 0) {
+                        await openModal({
+                            title: '母线防误删保护',
+                            desc: `「${node.label}」仍被 ${children.length} 条子支线作为分叉母线，无法直接移除。`,
+                            confirmText: '知道了',
+                        });
+                        return;
+                    }
+                    const ok = await openModal({
+                        title: '移除末梢节点',
+                        desc: `确定从分支树移除「${node.label}」吗？\n（仅移除树记录，不会删除酒馆原始存档文件）`,
+                        confirmText: '确认移除',
+                        danger: true,
+                    });
+                    if (ok) {
+                        delete tree.nodes[nodeId];
+                        saveSettings();
+                        renderDrawerContent();
+                        toast('已移除末梢节点', 'info');
+                    }
+                });
+            }
         });
     }
 
@@ -678,94 +690,109 @@
     }
 
     function forceMountFabToBody() {
-        const body = document.body || document.documentElement;
-        if (!body) return null;
+        try {
+            const body = document.body || document.documentElement;
+            if (!body) return null;
 
-        let fab = document.getElementById(FAB_ID);
-        if (!fab) {
-            fab = document.createElement('button');
-            fab.id = FAB_ID;
-            fab.type = 'button';
-            fab.title = '打开剧情分支树';
-            fab.setAttribute('aria-label', '打开剧情分支树');
-            fab.innerHTML = `
-                <svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 24V11" stroke="rgba(235, 248, 255, 0.9)" stroke-width="1.5" />
-                    <path d="M14 14C10.5 11.2 6.8 11.5 4.8 14.5" stroke="rgba(165, 232, 255, 0.72)" stroke-width="1.25" />
-                    <path d="M14 13C17.6 10.2 21.2 10.6 23.2 13.6" stroke="rgba(165, 232, 255, 0.72)" stroke-width="1.25" />
-                    <path d="M14 10.5C11.8 7.5 9.2 6.8 7.4 7.6" stroke="rgba(225, 246, 255, 0.65)" stroke-width="1.15" />
-                    <path d="M14 10.5C16.2 7.5 18.8 6.8 20.6 7.6" stroke="rgba(225, 246, 255, 0.65)" stroke-width="1.15" />
-                    <circle cx="14" cy="7.2" r="1.9" fill="rgba(255, 255, 255, 0.92)" />
-                </svg>
-            `;
-            bindFabDrag(fab);
-        }
+            let fab = document.getElementById(FAB_ID);
+            if (!fab) {
+                fab = document.createElement('button');
+                fab.id = FAB_ID;
+                fab.type = 'button';
+                fab.title = '打开剧情分支树';
+                fab.setAttribute('aria-label', '打开剧情分支树');
+                fab.innerHTML = `
+                    <svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 24V11" stroke="rgba(235, 248, 255, 0.9)" stroke-width="1.5" />
+                        <path d="M14 14C10.5 11.2 6.8 11.5 4.8 14.5" stroke="rgba(165, 232, 255, 0.72)" stroke-width="1.25" />
+                        <path d="M14 13C17.6 10.2 21.2 10.6 23.2 13.6" stroke="rgba(165, 232, 255, 0.72)" stroke-width="1.25" />
+                        <path d="M14 10.5C11.8 7.5 9.2 6.8 7.4 7.6" stroke="rgba(225, 246, 255, 0.65)" stroke-width="1.15" />
+                        <path d="M14 10.5C16.2 7.5 18.8 6.8 20.6 7.6" stroke="rgba(225, 246, 255, 0.65)" stroke-width="1.15" />
+                        <circle cx="14" cy="7.2" r="1.9" fill="rgba(255, 255, 255, 0.92)" />
+                    </svg>
+                `;
+                bindFabDrag(fab);
+            }
 
-        if (fab.parentElement !== body) {
-            body.appendChild(fab);
-        }
+            if (fab.parentElement !== body) {
+                body.appendChild(fab);
+            }
 
-        const settings = getSettings();
-        if (!isDragging) {
-            applyFabPosition(fab, settings.fabPos);
+            const settings = getSettings();
+            if (!isDragging) {
+                applyFabPosition(fab, settings.fabPos);
+            }
+            return fab;
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] 挂载悬浮按钮异常:`, err);
+            return null;
         }
-        return fab;
     }
 
     function injectExtensionsMenuItem() {
-        const menu = document.getElementById('extensionsMenu');
-        if (!menu || document.getElementById(EXT_MENU_ITEM_ID)) return;
+        try {
+            const menu = document.getElementById('extensionsMenu');
+            if (!menu || document.getElementById(EXT_MENU_ITEM_ID)) return;
 
-        const item = document.createElement('div');
-        item.id = EXT_MENU_ITEM_ID;
-        item.className = 'list-group-item flex-container flexGap5 interactable';
-        item.setAttribute('tabindex', '0');
-        item.setAttribute('role', 'button');
-        item.innerHTML = `
-            <i class="fa-solid fa-code-branch extensionsMenuExtensionIcon"></i>
-            <span>剧情分支树</span>
-        `;
-        item.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            openDrawer();
-        });
-        menu.appendChild(item);
+            const item = document.createElement('div');
+            item.id = EXT_MENU_ITEM_ID;
+            item.className = 'list-group-item flex-container flexGap5 interactable';
+            item.setAttribute('tabindex', '0');
+            item.setAttribute('role', 'button');
+            item.innerHTML = `
+                <i class="fa-solid fa-code-branch extensionsMenuExtensionIcon"></i>
+                <span>剧情分支树</span>
+            `;
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openDrawer();
+            });
+            menu.appendChild(item);
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] 注入扩展菜单异常:`, err);
+        }
     }
 
     function createUI() {
-        ensureStyleSheetLoaded();
-        forceMountFabToBody();
+        try {
+            ensureStyleSheetLoaded();
+            forceMountFabToBody();
 
-        const body = document.body || document.documentElement;
-        if (body && !document.getElementById(OVERLAY_ID)) {
-            const overlay = document.createElement('div');
-            overlay.id = OVERLAY_ID;
-            overlay.innerHTML = `
-                <aside id="${DRAWER_ID}" role="dialog" aria-label="剧情分支树">
-                    <div class="bt-drawer-header">
-                        <span class="bt-drawer-title">剧情分支</span>
-                        <div class="bt-drawer-header-actions">
-                            <button type="button" class="bt-ghost-btn" id="bt-btn-new-here">+ 新增分支</button>
-                            <button type="button" class="bt-close-btn" id="bt-btn-close" aria-label="关闭">×</button>
+            const body = document.body || document.documentElement;
+            if (body && !document.getElementById(OVERLAY_ID)) {
+                const overlay = document.createElement('div');
+                overlay.id = OVERLAY_ID;
+                overlay.innerHTML = `
+                    <aside id="${DRAWER_ID}" role="dialog" aria-label="剧情分支树">
+                        <div class="bt-drawer-header">
+                            <span class="bt-drawer-title">剧情分支</span>
+                            <div class="bt-drawer-header-actions">
+                                <button type="button" class="bt-ghost-btn" id="bt-btn-new-here">+ 新增分支</button>
+                                <button type="button" class="bt-close-btn" id="bt-btn-close" aria-label="关闭">×</button>
+                            </div>
                         </div>
-                    </div>
-                    <div id="bt-drawer-body" class="bt-drawer-body"></div>
-                    <div class="bt-drawer-footer">
-                        轻触吊牌切线 · 长按或悬停展开改名/移除
-                    </div>
-                </aside>
-            `;
-            body.appendChild(overlay);
+                        <div id="bt-drawer-body" class="bt-drawer-body"></div>
+                        <div class="bt-drawer-footer">
+                            轻触吊牌切线 · 长按或悬停展开改名/移除
+                        </div>
+                    </aside>
+                `;
+                body.appendChild(overlay);
 
-            overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) closeDrawer();
-            });
-            overlay.querySelector('#bt-btn-close').addEventListener('click', closeDrawer);
-            overlay.querySelector('#bt-btn-new-here').addEventListener('click', () => triggerCreateBranch(null));
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) closeDrawer();
+                });
+                const closeBtn = overlay.querySelector('#bt-btn-close');
+                if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+                const newBtn = overlay.querySelector('#bt-btn-new-here');
+                if (newBtn) newBtn.addEventListener('click', () => triggerCreateBranch(null));
+            }
+
+            injectExtensionsMenuItem();
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] createUI 异常:`, err);
         }
-
-        injectExtensionsMenuItem();
     }
 
     function bindFabDrag(fab) {
@@ -819,7 +846,13 @@
         };
 
         fab.addEventListener('pointerdown', (e) => {
-            fab.setPointerCapture?.(e.pointerId);
+            if (typeof fab.setPointerCapture === 'function') {
+                try {
+                    fab.setPointerCapture(e.pointerId);
+                } catch (_) {
+                    /* ignore */
+                }
+            }
             onStart(e.clientX, e.clientY);
         });
         fab.addEventListener('pointermove', (e) => onMove(e.clientX, e.clientY));
@@ -844,130 +877,169 @@
     // 8. 消息楼层注入「新建分支」按钮 + 母线防误删保护
     // ===========================
     function injectBranchButtons() {
-        const mesList = document.querySelectorAll('#chat .mes');
-        mesList.forEach(mes => {
-            const buttonsBar = mes.querySelector('.mes_buttons');
-            if (!buttonsBar || buttonsBar.querySelector(`.${MSG_BTN_CLASS}`)) return;
+        try {
+            const mesList = document.querySelectorAll('#chat .mes');
+            mesList.forEach((mes) => {
+                const buttonsBar = mes.querySelector('.mes_buttons');
+                if (!buttonsBar || buttonsBar.querySelector(`.${MSG_BTN_CLASS}`)) return;
 
-            const btn = document.createElement('div');
-            btn.className = `mes_button ${MSG_BTN_CLASS} fa-solid fa-code-branch`;
-            btn.title = '从此楼新建剧情分支';
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const mesId = Number(mes.getAttribute('mesid'));
-                triggerCreateBranch(Number.isFinite(mesId) ? mesId : null);
+                const btn = document.createElement('div');
+                btn.className = `mes_button ${MSG_BTN_CLASS} fa-solid fa-code-branch`;
+                btn.title = '从此楼新建剧情分支';
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const mesId = Number(mes.getAttribute('mesid'));
+                    triggerCreateBranch(Number.isFinite(mesId) ? mesId : null);
+                });
+                buttonsBar.appendChild(btn);
             });
-            buttonsBar.appendChild(btn);
-        });
+        } catch (err) {
+            console.warn(`[${EXT_NAME}] injectBranchButtons 异常:`, err);
+        }
     }
 
     function setupForkFloorGuard() {
+        if (forkGuardBound) return;
+        forkGuardBound = true;
+
         document.addEventListener('click', async (e) => {
-            const target = e.target.closest('.mes_edit, .mes_delete, .edit_delete');
-            if (!target) return;
-            if (target.dataset.btBypass === '1') {
-                delete target.dataset.btBypass;
-                return;
-            }
+            try {
+                const target = e.target && e.target.closest ? e.target.closest('.mes_edit, .mes_delete, .edit_delete') : null;
+                if (!target) return;
+                if (target.dataset.btBypass === '1') {
+                    delete target.dataset.btBypass;
+                    return;
+                }
 
-            const mes = target.closest('#chat .mes');
-            if (!mes) return;
-            const mesId = Number(mes.getAttribute('mesid'));
-            if (!Number.isFinite(mesId)) return;
+                const mes = target.closest('#chat .mes');
+                if (!mes) return;
+                const mesId = Number(mes.getAttribute('mesid'));
+                if (!Number.isFinite(mesId)) return;
 
-            const state = ensureCurrentTree();
-            if (!state) return;
-            const protectedFloors = getProtectedForkFloors(state.tree, state.currentNode.id);
-            if (!protectedFloors.includes(mesId)) return;
+                const state = ensureCurrentTree();
+                if (!state) return;
+                const protectedFloors = getProtectedForkFloors(state.tree, state.currentNode.id);
+                if (!protectedFloors.includes(mesId)) return;
 
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
 
-            const ok = await openModal({
-                title: '母线分叉楼层保护',
-                desc: `第 #${mesId} 楼是其他支线的分叉起点。\n修改或删除不会自动影响已独立保存的子存档，但会导致母线与分支树记录不一致。确定继续吗？`,
-                confirmText: '仍要操作',
-                danger: true,
-            });
-            if (ok) {
-                target.dataset.btBypass = '1';
-                target.click();
+                const ok = await openModal({
+                    title: '母线分叉楼层保护',
+                    desc: `第 #${mesId} 楼是其他支线的分叉起点。\n修改或删除不会自动影响已独立保存的子存档，但会导致母线与分支树记录不一致。确定继续吗？`,
+                    confirmText: '仍要操作',
+                    danger: true,
+                });
+                if (ok) {
+                    target.dataset.btBypass = '1';
+                    target.click();
+                }
+            } catch (err) {
+                console.warn(`[${EXT_NAME}] 分叉保护拦截异常:`, err);
             }
         }, true);
     }
 
     // ===========================
-    // 9. 初始化与安卓窄屏兜底
+    // 9. 安全延迟初始化与轮询启动（确保 import 阶段绝不抛错）
     // ===========================
     function startFabKeepAlive() {
-        if (fabEnsureTimer) return;
-        fabEnsureTimer = setInterval(() => {
-            forceMountFabToBody();
-            injectExtensionsMenuItem();
-        }, 1800);
+        if (!fabEnsureTimer) {
+            fabEnsureTimer = setInterval(() => {
+                forceMountFabToBody();
+                injectExtensionsMenuItem();
+            }, 1800);
+        }
 
-        window.addEventListener('resize', () => {
-            const fab = document.getElementById(FAB_ID);
-            if (fab && !isDragging) {
-                applyFabPosition(fab, getSettings().fabPos);
-            }
-        });
+        if (!resizeBound) {
+            resizeBound = true;
+            window.addEventListener('resize', () => {
+                const fab = document.getElementById(FAB_ID);
+                if (fab && !isDragging) {
+                    applyFabPosition(fab, getSettings().fabPos);
+                }
+            });
+        }
     }
 
     function init() {
-        createUI();
-        injectBranchButtons();
-        setupForkFloorGuard();
-        startFabKeepAlive();
+        if (isInitialized) return;
+        isInitialized = true;
 
-        const ctx = getCtx();
-        if (ctx && ctx.eventSource && ctx.event_types) {
-            const { eventSource, event_types } = ctx;
-            const refresh = () => {
-                setTimeout(() => {
-                    forceMountFabToBody();
-                    injectExtensionsMenuItem();
-                    injectBranchButtons();
-                    if (document.getElementById(OVERLAY_ID)?.classList.contains('is-open')) {
-                        renderDrawerContent();
-                    }
-                }, 150);
-            };
-
-            if (event_types.CHAT_CHANGED) eventSource.on(event_types.CHAT_CHANGED, refresh);
-            if (event_types.CHARACTER_MESSAGE_RENDERED) eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, refresh);
-            if (event_types.USER_MESSAGE_RENDERED) eventSource.on(event_types.USER_MESSAGE_RENDERED, refresh);
-        }
-
-        const chatEl = document.getElementById('chat');
-        if (chatEl && !domObserver) {
-            domObserver = new MutationObserver(() => injectBranchButtons());
-            domObserver.observe(chatEl, { childList: true, subtree: false });
-        }
-
-        const extMenu = document.getElementById('extensionsMenu');
-        if (extMenu && !extMenuObserver) {
-            extMenuObserver = new MutationObserver(() => injectExtensionsMenuItem());
-            extMenuObserver.observe(extMenu, { childList: true, subtree: false });
-        }
-
-        console.log(`[${EXT_NAME}] 剧情分支树插件已加载`);
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
+        try {
             createUI();
-            setTimeout(init, 350);
-        });
-    } else {
-        createUI();
-        setTimeout(init, 350);
+            injectBranchButtons();
+            setupForkFloorGuard();
+            startFabKeepAlive();
+
+            const ctx = getCtx();
+            if (ctx && ctx.eventSource && ctx.event_types) {
+                const { eventSource, event_types } = ctx;
+                const refresh = () => {
+                    setTimeout(() => {
+                        forceMountFabToBody();
+                        injectExtensionsMenuItem();
+                        injectBranchButtons();
+                        const overlay = document.getElementById(OVERLAY_ID);
+                        if (overlay && overlay.classList.contains('is-open')) {
+                            renderDrawerContent();
+                        }
+                    }, 150);
+                };
+
+                if (event_types.CHAT_CHANGED) eventSource.on(event_types.CHAT_CHANGED, refresh);
+                if (event_types.CHARACTER_MESSAGE_RENDERED) eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, refresh);
+                if (event_types.USER_MESSAGE_RENDERED) eventSource.on(event_types.USER_MESSAGE_RENDERED, refresh);
+            }
+
+            const chatEl = document.getElementById('chat');
+            if (chatEl && !domObserver && typeof MutationObserver !== 'undefined') {
+                domObserver = new MutationObserver(() => injectBranchButtons());
+                domObserver.observe(chatEl, { childList: true, subtree: false });
+            }
+
+            const extMenu = document.getElementById('extensionsMenu');
+            if (extMenu && !extMenuObserver && typeof MutationObserver !== 'undefined') {
+                extMenuObserver = new MutationObserver(() => injectExtensionsMenuItem());
+                extMenuObserver.observe(extMenu, { childList: true, subtree: false });
+            }
+
+            console.log(`[${EXT_NAME}] 剧情分支树插件已加载`);
+        } catch (err) {
+            console.error(`[${EXT_NAME}] init 异常:`, err);
+        }
     }
 
-    // 二次延迟兜底，防止 APK WebView 首屏布局覆盖
-    setTimeout(() => {
-        createUI();
-        startFabKeepAlive();
-    }, 1500);
+    function waitForReadyAndBoot(attempts = 0) {
+        try {
+            const hasBody = Boolean(document && (document.body || document.documentElement));
+            const ctx = getCtx();
+            if (hasBody && ctx) {
+                init();
+                return;
+            }
+            if (attempts < 40) {
+                setTimeout(() => waitForReadyAndBoot(attempts + 1), 400);
+            } else if (hasBody) {
+                // 超时后依然挂载 UI，避免上下文延迟导致入口彻底消失
+                init();
+            }
+        } catch (err) {
+            console.error(`[${EXT_NAME}] 启动轮询异常:`, err);
+        }
+    }
+
+    // 异步延后启动，保证模块 import 阶段 100% 同步无异常完成
+    try {
+        setTimeout(() => {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => waitForReadyAndBoot(0), { once: true });
+            } else {
+                waitForReadyAndBoot(0);
+            }
+        }, 0);
+    } catch (err) {
+        console.error(`[${EXT_NAME}] 调度启动失败:`, err);
+    }
 })();

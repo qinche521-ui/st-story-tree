@@ -19,7 +19,7 @@
     const MSG_BTN_CLASS = 'bt-msg-branch-btn';
     const EXT_MENU_ITEM_ID = 'bt-extensions-menu-item';
 
-    const MODULE_URL = '';
+    const MODULE_URL = new URL('/scripts/extensions/third-party/st-story-tree/indexv2.js', location.origin).href;
 
     const SCRIPT_URL = (function () {
         if (MODULE_URL) return MODULE_URL;
